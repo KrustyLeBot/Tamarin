@@ -77,7 +77,7 @@ const CASES: Case[] = [
   { id: 'premier_de_cordee', name: 'premier fruit', path: line(2, 0, 3), p: b3.p + 10, z: b3.z },
   { id: 'chercheur_dor', name: 'fruit Doré', path: line(2, 0, 3), mods: { [cell(2, 0)]: 'dore' }, p: b3.p + 20, z: b3.z },
   { id: 'sommelier', name: 'fruit Épicé compté deux fois', path: line(2, 0, 3), mods: { [cell(2, 0)]: 'epice' }, p: b3.p + 5, z: b3.z + 6 },
-  { id: 'bonsai', name: 'verger plein', path: line(2, 0, 3), p: b3.p, z: b3.z },
+  { id: 'bonsai', name: 'verger de départ (50)', path: line(2, 0, 3), p: b3.p, z: b3.z + 10 },
   { id: 'bonsai', name: 'verger réduit', path: line(2, 0, 3), p: b3.p, z: b3.z + 15, setup: (r) => { r.deck.length = 45; } },
   { id: 'verger_geant', name: '50 fruits', path: line(2, 0, 3), p: b3.p + 100, z: b3.z },
   { id: 'arc_en_ciel', name: 'rien de cueilli', path: line(2, 0, 3), p: b3.p, z: b3.z },

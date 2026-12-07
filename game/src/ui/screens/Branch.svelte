@@ -222,9 +222,11 @@
 <Fx bind:this={fxC} />
 
 {#if sheet?.kind === 'totem'}
-  <TotemSheet {run} slot={sheet.slot} onclose={() => (sheet = null)} canSell={!busy} />
+  {@const s = sheet}
+  <TotemSheet {run} slot={s.slot} onclose={() => (sheet = null)} canSell={!busy} />
 {:else if sheet?.kind === 'item'}
-  <ItemSheet {run} index={sheet.index} onclose={() => (sheet = null)} ontiles={startTiles} />
+  {@const s = sheet}
+  <ItemSheet {run} index={s.index} onclose={() => (sheet = null)} ontiles={startTiles} />
 {:else if sheet?.kind === 'verger'}
   <VergerSheet {run} onclose={() => (sheet = null)} />
 {/if}

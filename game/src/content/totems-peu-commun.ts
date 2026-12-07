@@ -59,7 +59,7 @@ export const PEU_COMMUNS: TotemDef[] = [
   },
   {
     id: 'quatre_coins', name: 'Quatre coins', rarity: 'peu_commun', cost: 7, art: 'four_leaf_clover',
-    desc: 'Chaîne qui touche **un coin** du plateau : **×1,5 Zeste**. **Deux coins ou plus** : **×3 Zeste**.',
+    desc: 'Chaîne qui touche **un coin** du plateau : **×1,5 Zeste**. **Deux coins ou plus** : **×3 Zeste**.',
     unlock: 'score_10k',
     onScore: (c) => (c.shape.corners > 0 ? { xZeste: c.shape.corners === 1 ? 1.5 : 3 } : undefined),
   },

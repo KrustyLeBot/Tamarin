@@ -56,13 +56,13 @@
 </div>
 
 <style>
-  .reward { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding: calc(var(--safe-top) + 7vh) 24px calc(var(--safe-bottom) + 22px); gap: 22px; }
+  .reward { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: calc(var(--safe-top) + 4vh) 24px calc(var(--safe-bottom) + 22px); gap: 22px; }
   .title { display: flex; flex-direction: column; align-items: center; gap: 6px; animation: pop 0.5s var(--ease-back); }
   h1 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 34px; text-align: center; color: var(--gold); text-shadow: 0 4px 0 var(--gold-deep), 0 8px 16px rgba(0, 0, 0, 0.4); }
-  .card { width: min(100%, 380px); flex: 1; min-height: 0; max-height: 420px; display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; border-radius: 24px; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--panel-line), 0 6px 0 rgba(0, 0, 0, 0.28); overflow: hidden; }
+  .card { width: min(100%, 380px); min-height: 250px; display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; border-radius: 24px; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--panel-line), 0 6px 0 rgba(0, 0, 0, 0.28); overflow: hidden; }
   .line { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 2px; border-bottom: 1px dashed var(--panel-line); font-size: 18px; font-weight: 700; animation: slide 0.3s var(--ease-out); }
   .line b { font-size: 24px; font-weight: 400; }
-  .total { margin-top: auto; display: flex; justify-content: space-between; align-items: center; padding-top: 10px; font-family: var(--font-display); font-size: 24px; opacity: 0.6; transition: opacity 0.3s; }
+  .total { margin-top: 14px; display: flex; justify-content: space-between; align-items: center; padding-top: 10px; font-family: var(--font-display); font-size: 24px; opacity: 0.6; transition: opacity 0.3s; }
   .total.on { opacity: 1; }
   .sum { display: flex; align-items: center; gap: 6px; color: var(--gold); }
   .sum :global(.n) { font-size: 38px; }

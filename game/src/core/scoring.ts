@@ -56,7 +56,7 @@ export function buildCtx(run: RunState, path: number[], rand: Rand | null): Scor
   const tiles = path.map((cell) => b.board[cell]!);
   const kind = chainKind(tiles);
   const inPath = new Set(path);
-  const blasted: { cell: number; tile: Tile }[] = [];
+  const blasted: { cell: number; tile: Tile; from: number }[] = [];
   const blastedCells = new Set<number>();
   for (let i = 0; i < path.length; i++) {
     const mod = mods && tiles[i].mod ? modDef(tiles[i].mod!) : null;
@@ -65,7 +65,7 @@ export function buildCtx(run: RunState, path: number[], rand: Rand | null): Scor
       const t = b.board[n];
       if (!t || t.locked || inPath.has(n) || blastedCells.has(n)) continue;
       blastedCells.add(n);
-      blasted.push({ cell: n, tile: t });
+      blasted.push({ cell: n, tile: t, from: path[i] });
     }
   }
   let length = tiles.length + rules.extraLength;
@@ -154,7 +154,7 @@ export function scoreChain(run: RunState, path: number[], rand: Rand | null): Sc
   for (const hit of c.blasted) {
     const fx: Fx = { pulpe: tilePulpe(run, hit.tile) + (modOf(hit.tile)?.pulpe ?? 0) };
     apply(fx);
-    events.push({ t: 'blast', cell: hit.cell, tileId: hit.tile.id, from: path[0], fx, p: c.pulpe, z: c.zeste });
+    events.push({ t: 'blast', cell: hit.cell, tileId: hit.tile.id, from: hit.from, fx, p: c.pulpe, z: c.zeste });
   }
 
   for (const tt of totems) {

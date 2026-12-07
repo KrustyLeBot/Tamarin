@@ -110,4 +110,5 @@
   .holder { position: absolute; inset: -2px; touch-action: none; }
   .holder :global(.card) { pointer-events: none; }
   .lifted { z-index: 20; filter: drop-shadow(0 12px 10px rgba(0, 0, 0, 0.5)); transition: none; }
+  @media (max-height: 790px) { .row { grid-template-columns: repeat(var(--n), minmax(0, 58px)); } }
 </style>

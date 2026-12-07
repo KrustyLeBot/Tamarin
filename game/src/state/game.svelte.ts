@@ -50,8 +50,6 @@ class Game {
   toasts = $state<{ id: number; text: string }[]>([]);
   /** Placeholder for the profile's settings. */
   settings = $state({ fast: false, haptics: true });
-  /** Set by the Branch screen: true while an external sync or a modal wants input off. */
-  paused = $state(false);
   /** The pause sheet (Reprendre / Abandonner), shown over any run screen. */
   pauseOpen = $state(false);
 

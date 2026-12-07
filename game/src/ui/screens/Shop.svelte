@@ -151,6 +151,7 @@
   .tcw { width: 112px; }
   .tcw :global(.card) { width: 112px; }
   .ic { width: 112px; display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; }
+  .big .frame { width: 112px; height: 112px; }
   .frame { position: relative; width: 96px; height: 96px; border-radius: 20px; display: grid; place-items: center; background: linear-gradient(180deg, #24523a, #153324); box-shadow: inset 0 0 0 2.5px var(--r-commun), 0 4px 0 rgba(0, 0, 0, 0.35); }
   .nm { font-weight: 800; font-size: 14px; line-height: 1.05; text-align: center; min-height: 15px; }
   .price { display: flex; align-items: center; gap: 3px; padding: 2px 10px 2px 6px; border-radius: 12px; background: #1a1305; border: 2px solid var(--gold-deep); color: var(--gold); font-size: 16px; }

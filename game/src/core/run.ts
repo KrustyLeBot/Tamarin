@@ -133,6 +133,15 @@ function pushAll(events: GameEvent[], more: GameEvent[] | void): void {
   if (more) events.push(...more);
 }
 
+/** Predator events name cells of the board after the refill; the UI needs the tiles themselves. */
+function tagBossEvents(run: RunState, events: GameEvent[]): void {
+  const board = run.b?.board;
+  if (!board) return;
+  for (const e of events) {
+    if (e.t === 'bossAct' && !e.tileIds && e.what !== 'mute') e.tileIds = e.cells.map((c) => board[c]?.id ?? -1);
+  }
+}
+
 /** A board without any legal chain is dealt again for free; a deck that cannot make one loses. */
 function ensurePlayable(run: RunState, events: GameEvent[]): void {
   for (let i = 0; i < 12; i++) {
@@ -383,6 +392,7 @@ export function act(current: RunState, action: Action): ActResult {
       run.phase = 'shop';
       break;
   }
+  tagBossEvents(run, events);
   return { run, events };
 }
 

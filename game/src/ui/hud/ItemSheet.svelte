@@ -22,8 +22,10 @@
     else if (def.target === 'kind') stage = 'kind';
     else if (def.target === 'totem') stage = 'totem';
     else {
+      const i = index;
+      const max = def.maxTiles ?? 1;
       onclose();
-      ontiles(index, def.maxTiles ?? 1);
+      ontiles(i, max);
     }
   }
 </script>

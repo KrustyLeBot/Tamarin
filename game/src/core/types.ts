@@ -107,7 +107,7 @@ export interface ScoreCtx {
   length: number;
   shape: ChainShape;
   /** Tiles collected by explosions, outside the chain. */
-  blasted: { cell: number; tile: Tile }[];
+  blasted: { cell: number; tile: Tile; from: number }[];
   /** 0 for the first Cueillette of the branch. */
   moveIndex: number;
   /** Cueillettes left, this one included. */
@@ -152,7 +152,7 @@ export type GameEvent =
   | { t: 'total'; pulpe: number; zeste: number; score: number; branchScore: number; quota: number; kind: KindId; count: number; length: number }
   | { t: 'noix'; delta: number; slot?: number }
   | { t: 'totemChange'; slot: number }
-  | { t: 'bossAct'; boss: BossId; cells: number[]; what: string }
+  | { t: 'bossAct'; boss: BossId; cells: number[]; what: string; tileIds?: number[] }
   | { t: 'reshuffle' }
   | { t: 'tossed'; cells: number[] }
   | { t: 'branchWon' }
