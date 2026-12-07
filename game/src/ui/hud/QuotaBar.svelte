@@ -27,7 +27,7 @@
 </script>
 
 <div class="quota">
-  <div bind:this={barEl} class="bar" class:over>
+  <div bind:this={barEl} class="bar" class:over data-tuto="quota">
     <div class="fill" style="transform:scaleX({pct})"></div>
     <div class="txt num"><Num value={score} duration={600} /> <span class="sep">/</span> {fmt(b.quota)}</div>
   </div>

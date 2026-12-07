@@ -21,6 +21,8 @@
   const info = getInfo();
   const earned = $derived(game.profile.achievements.filter((id) => REG.achievements.has(id)).length);
 
+  const st = $derived(game.profile.stats);
+
   const go = (s: 'start' | 'collection' | 'achievements' | 'settings') => (game.homeScreen = s);
 </script>
 
@@ -71,6 +73,13 @@
         <span>Réglages</span>
       </button>
     </div>
+    {#if st.runs > 0}
+      <div class="stats">
+        <span><b class="num">{st.runs}</b> expédition{st.runs > 1 ? 's' : ''}</span>
+        <span><b class="num">{st.wins}</b> cime{st.wins > 1 ? 's' : ''}</span>
+        <span>record&nbsp;: étage <b class="num">{st.highestEtage}</b></span>
+      </div>
+    {/if}
   </div>
   <div class="build num">{info.build ? `build ${info.build}` : `v ${info.version}`}</div>
 </div>
@@ -112,4 +121,6 @@
   @keyframes blink { 0%, 93%, 100% { transform: scaleY(0); } 95.5% { transform: scaleY(1); } }
   @media (prefers-reduced-motion: reduce) { .mascot, .lid { animation: none; } }
   @media (max-height: 760px) { .mascot { width: 118px; height: 118px; } .mascot :global(.tp) { width: 118px; height: 118px; } h1 { font-size: 50px; } }
+  .stats { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 14px; color: var(--ink-faint); font-size: 13px; font-weight: 700; }
+  .stats b { color: var(--ink-dim); }
 </style>

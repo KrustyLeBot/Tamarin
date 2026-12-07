@@ -3,8 +3,10 @@
   import Button from '../components/Button.svelte';
   import Modal from '../components/Modal.svelte';
   import SettingsToggles from '../meta/SettingsToggles.svelte';
+  import HowToPlay from '../tutorial/HowToPlay.svelte';
 
   let confirming = $state(false);
+  let help = $state(false);
   const close = () => (game.pauseOpen = false);
   const daily = $derived(game.run?.mode === 'daily');
 </script>
@@ -14,6 +16,7 @@
     {#if !confirming}
       <Button size="l" full onclick={close}>Reprendre</Button>
       <div class="opts"><SettingsToggles /></div>
+      <Button variant="secondary" full onclick={() => (help = true)}>Comment jouer</Button>
       <Button variant="secondary" full onclick={() => { close(); game.goHome(); }}>Quitter vers le menu</Button>
       <Button variant="ghost" full onclick={() => (confirming = true)}>Abandonner l’expédition</Button>
     {:else}
@@ -23,6 +26,7 @@
     {/if}
   </div>
 </Modal>
+{#if help}<HowToPlay onclose={() => (help = false)} />{/if}
 
 <style>
   .col { display: flex; flex-direction: column; gap: 12px; padding-bottom: 6px; }

@@ -14,9 +14,11 @@
     enter: number | null;
     delay: number;
     debug: boolean;
+    /** The predator silences this kind (Toucan): shown greyed with a crossed badge. */
+    muted?: boolean;
     reg: (id: number, el: HTMLElement, add: boolean) => void;
   }
-  let { tile, cell, cols, rows, linked, dim, selected, enter, delay, debug, reg }: Props = $props();
+  let { tile, cell, cols, rows, linked, dim, selected, enter, delay, debug, muted = false, reg }: Props = $props();
 
   const kind = $derived(kindDef(tile.kind));
   const mod = $derived(tile.mod ? modDef(tile.mod) : null);
@@ -60,12 +62,13 @@
   data-cell={debug ? cell : undefined}
   data-kind={debug ? tile.kind : undefined}
 >
-  <div bind:this={inner} class="inner" class:linked class:dim >
+  <div bind:this={inner} class="inner" class:linked class:dim class:muted>
     <div class="face" class:selected style="--kc:{kind.color}">
       <div class="plate {tile.mod ? `m-${tile.mod}` : ''}" class:locked={tile.locked} class:rotten={tile.rotten}></div>
       <img class="fruit" src="{import.meta.env.BASE_URL}art/{kind.art}.png" alt="" draggable="false" decoding="async" />
       {#if mod}<img class="mod" src="{import.meta.env.BASE_URL}art/{mod.art}.png" alt="" draggable="false" decoding="async" />{/if}
       {#if tile.bonus}<span class="bonus num">+{tile.bonus}</span>{/if}
+      {#if muted}<span class="nope" aria-label="Sans effet"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="#fff" stroke-width="3" /><path d="M5.6 5.6l12.8 12.8" stroke="#fff" stroke-width="3" stroke-linecap="round" /></svg></span>{/if}
       {#if tile.locked}
         <svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1.5A1.5 1.5 0 0 1 20 11.5v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5v-8A1.5 1.5 0 0 1 5.5 10Zm2.2 0h5.6V7a2.8 2.8 0 0 0-5.6 0Z" fill="#e9efe9" /></svg>
       {/if}
@@ -81,6 +84,9 @@
   .linked .plate { box-shadow: 0 0 0 2px var(--kc), 0 0 18px 2px var(--kc), 0 6px 0 rgba(0, 0, 0, 0.3); filter: brightness(1.25); }
   .dim { opacity: 0.4; transform: scale(0.93); }
   .face { position: absolute; inset: 0; }
+  .muted .fruit { filter: grayscale(0.85) brightness(0.7) drop-shadow(0 3px 2px rgba(0, 0, 0, 0.45)); }
+  .nope { position: absolute; right: -3%; bottom: -3%; width: 34%; height: 34%; border-radius: 50%; background: #b3263a; display: grid; place-items: center; box-shadow: 0 2px 3px rgba(0, 0, 0, 0.5); }
+  .nope svg { width: 78%; height: 78%; }
   .selected { animation: wobble 0.26s ease-in-out infinite alternate; }
   .selected .plate { box-shadow: inset 0 0 0 3px var(--leaf), 0 0 12px rgba(94, 224, 138, 0.55); }
   @keyframes wobble { from { transform: rotate(-4deg) scale(1.04); } to { transform: rotate(4deg) scale(1.04); } }

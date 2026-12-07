@@ -1,6 +1,7 @@
 <script lang="ts">
   import { audio } from '../../audio';
-  import { canExtend, chainKind, kindDef, type RunState, type Tile } from '../../core';
+  import { canExtend, chainKind, kindDef, modDef, tilePulpe, type RunState, type Tile } from '../../core';
+  import Rich from '../components/Rich.svelte';
   import { debugEnabled } from '../../state/debug';
   import { buzz } from '../feedback';
   import BoardTile from './BoardTile.svelte';
@@ -14,8 +15,10 @@
     selection?: number[];
     maxSelect?: number;
     oncommit?: (path: number[]) => void;
+    /** Kind the predator silences (shown on its tiles), if any. */
+    mutedKind?: string;
   }
-  let { run, mode = 'play', disabled = false, path = $bindable([]), selection = $bindable([]), maxSelect = 5, oncommit }: Props = $props();
+  let { run, mode = 'play', disabled = false, path = $bindable([]), selection = $bindable([]), maxSelect = 5, oncommit, mutedKind = '' }: Props = $props();
 
   interface Entry { key: string; tile: Tile; cell: number; enter: number | null; delay: number }
 
@@ -30,7 +33,7 @@
   let intro = true;
   const els = new Map<number, HTMLElement>();
   const anims = new Set<Animation>();
-  let pendingAct: { cells: number[]; what: string } | null = null;
+  let pendingAct: { cells: number[]; what: string; tileIds?: number[] } | null = null;
   let grey = $state(false);
   let committed = $state.raw<number[] | null>(null);
   let trailFaded = $state(false);
@@ -83,7 +86,7 @@
     grey = false;
     const act = pendingAct;
     pendingAct = null;
-    if (act) setTimeout(() => pulseCells(act.cells, act.what), 420);
+    if (act) setTimeout(() => pulseCells(act), 420);
   });
 
   function reg(id: number, el: HTMLElement, add: boolean): void {
@@ -213,6 +216,7 @@
     gridEl.setPointerCapture(e.pointerId);
     committed = null;
     path = [cell];
+    armTip(e, cell);
     audio.sfx('link', { step: 0 });
     buzz('tick');
     lastX = e.clientX;
@@ -227,6 +231,8 @@
       if (cell >= 0 && paint) toggle(cell, paint);
       return;
     }
+    if (pressTimer && Math.hypot(e.clientX - pressX, e.clientY - pressY) > 9) clearTimeout(pressTimer);
+    if (tip) return;
     const samples = e.getCoalescedEvents?.() ?? [];
     if (samples.length === 0) samples.push(e);
     for (const s of samples) advance(s.clientX, s.clientY);
@@ -236,8 +242,10 @@
     if (e.pointerId !== activeId) return;
     activeId = -1;
     paint = null;
+    const hadTip = !!tip;
+    disarmTip();
     if (gridEl.hasPointerCapture(e.pointerId)) gridEl.releasePointerCapture(e.pointerId);
-    if (mode === 'select') return;
+    if (mode === 'select' || hadTip) return;
     const minChain = run.b?.rules.minChain ?? 3;
     const p = path;
     if (p.length >= minChain) {
@@ -260,6 +268,7 @@
     if (e.pointerId !== activeId) return;
     activeId = -1;
     paint = null;
+    disarmTip();
     path = [];
   }
 
@@ -358,19 +367,60 @@
   }
 
   /** Called when a predator changed these cells of the NEW board: pulses them once they landed. */
-  export function queueAct(cells: number[], what: string): void {
-    pendingAct = { cells, what };
+  export function queueAct(cells: number[], what: string, tileIds?: number[]): void {
+    pendingAct = { cells, what, tileIds };
   }
 
-  function pulseCells(cells: number[], what: string): void {
-    for (const c of cells) {
-      const el = innerAt(c);
-      if (!el) continue;
-      const tint = what === 'rot' ? 'sepia(1) brightness(0.6)' : 'brightness(1.8) saturate(0.4)';
-      el.animate([{ transform: 'scale(1)', filter: 'none' }, { transform: 'scale(1.25) rotate(-6deg)', filter: tint, offset: 0.4 }, { transform: 'scale(1)', filter: 'none' }], { duration: 480, easing: 'ease-out' });
-    }
-    if (cells.length) audio.sfx('bossAct');
+  const ACT_FX: Record<string, { tint: string; from: string; to: string }> = {
+    rot: { tint: 'sepia(1) brightness(0.55) saturate(1.4)', from: 'scale(0.6) rotate(-14deg)', to: 'scale(1.22) rotate(6deg)' },
+    web: { tint: 'brightness(2) saturate(0.2)', from: 'scale(1.5)', to: 'scale(0.9)' },
+    raze: { tint: 'brightness(0.5) saturate(0.5)', from: 'translateY(-18%) scale(1.1)', to: 'translateY(6%) scale(0.92)' },
+  };
+
+  /** The predator's effect lands on the tiles it changed (looked up by id on the NEW board). */
+  function pulseCells(act: { cells: number[]; what: string; tileIds?: number[] }): void {
+    const spec = ACT_FX[act.what];
+    if (!spec) return;
+    act.cells.forEach((c, i) => {
+      const id = act.tileIds?.[i];
+      const el = id !== undefined && id >= 0 ? els.get(id) : innerAt(c);
+      if (!el) return;
+      track(el.animate([{ transform: spec.from, filter: spec.tint, offset: 0 }, { transform: spec.to, filter: spec.tint, offset: 0.45 }, { transform: 'scale(1)', filter: 'none' }], { duration: 560, delay: i * 50, easing: 'cubic-bezier(0.3, 1.3, 0.5, 1)' }));
+    });
+    if (act.cells.length) audio.sfx('bossAct');
   }
+
+  /** Makes the first tiles of a hinted chain shimmer, once. */
+  export function shimmer(cells: number[]): void {
+    cells.slice(0, 3).forEach((c, i) => {
+      const el = innerAt(c);
+      el?.animate([{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: 'scale(1.16) translateY(-4%)', filter: 'brightness(1.8) saturate(1.3)', offset: 0.4 }, { transform: 'scale(1)', filter: 'brightness(1)' }], { duration: 760, delay: i * 170, easing: 'ease-in-out' });
+    });
+  }
+
+  // ---------------------------------------------------------------- long press: what is this fruit?
+  let tip = $state<{ tile: Tile; x: number; y: number } | null>(null);
+  let pressTimer = 0;
+  let pressX = 0;
+  let pressY = 0;
+
+  function armTip(e: PointerEvent, cell: number): void {
+    clearTimeout(pressTimer);
+    pressX = e.clientX;
+    pressY = e.clientY;
+    pressTimer = window.setTimeout(() => {
+      const tile = run.b?.board[cell];
+      if (!tile || path.length > 1 || activeId === -1) return;
+      path = [];
+      const c = cellCenter(cell);
+      tip = { tile, x: c.x, y: c.y };
+      buzz('light');
+    }, 350);
+  }
+  const disarmTip = (): void => {
+    clearTimeout(pressTimer);
+    tip = null;
+  };
 </script>
 
 <div class="board" class:grey style="--cols:{cols};--rows:{rows}">
@@ -378,6 +428,7 @@
   <div
     class="grid"
     data-board
+    data-tuto="board"
     bind:this={gridEl}
     onpointerdown={down}
     onpointermove={move}
@@ -397,6 +448,7 @@
         enter={e.enter}
         delay={e.delay}
         debug={debugEnabled}
+        muted={!!mutedKind && e.tile.kind === mutedKind}
         {reg}
       />
     {/each}
@@ -410,7 +462,26 @@
   </div>
 </div>
 
+{#if tip}
+  {@const t = tip.tile}
+  {@const k = kindDef(t.kind)}
+  <div class="tip" style="left:{Math.max(130, Math.min(window.innerWidth - 130, tip.x))}px;top:{tip.y - 46}px">
+    <div class="th"><b style="color:{k.color}">{k.name[0].toUpperCase()}{k.name.slice(1)}</b><span>niveau {run.kindLevels[t.kind] ?? 1}</span></div>
+    <div class="tl"><span class="pulpe num">{tilePulpe(run, t)}</span> Pulpe{#if t.bonus} <small>(dont +{t.bonus} mûri)</small>{/if}</div>
+    {#if t.mod}<div class="tm"><b>{modDef(t.mod).name}</b> <Rich text={modDef(t.mod).desc} /></div>{/if}
+    {#if t.locked}<div class="tm">Bloqué par le Prédateur.</div>{/if}
+    {#if t.rotten}<div class="tm">Pourri : ne se relie plus.</div>{/if}
+  </div>
+{/if}
+
 <style>
+  .tip { position: fixed; z-index: 45; width: 250px; transform: translate(-50%, -100%); padding: 8px 12px 9px; border-radius: 16px; background: rgba(10, 28, 19, 0.97); box-shadow: inset 0 0 0 1.5px var(--panel-line), 0 10px 24px rgba(0, 0, 0, 0.5); pointer-events: none; animation: tipin 0.16s var(--ease-out); font-size: 14px; line-height: 1.22; }
+  @keyframes tipin { from { opacity: 0; translate: 0 8px; } }
+  .th { display: flex; align-items: baseline; justify-content: space-between; font-family: var(--font-display); font-size: 18px; }
+  .th span { font-family: var(--font); font-size: 12.5px; font-weight: 800; color: var(--gold); text-transform: uppercase; letter-spacing: 0.05em; }
+  .tl { font-weight: 700; color: var(--ink-dim); }
+  .tl .num { font-size: 18px; }
+  .tm { margin-top: 3px; font-weight: 700; }
   .board {
     width: min(96cqw, calc(100cqh * var(--cols) / var(--rows))); aspect-ratio: var(--cols) / var(--rows); padding: 5px; border-radius: 22px;
     background: linear-gradient(180deg, rgba(14, 38, 27, 0.78), rgba(8, 24, 17, 0.82)); border: 1px solid var(--panel-line);

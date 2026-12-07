@@ -152,7 +152,7 @@
       {#if smashed}<div class="stamp" class:on={stamped}>Quota pulvérisé {ratioText}</div>{/if}
     </div>
 
-    <div class="card">
+    <div class="card" style="min-height:{reward.lines.length * 38 + 58}px">
       {#each reward.lines as l, i (i)}
         {#if i < shown}
           <div bind:this={() => lineEls[i], (el) => (lineEls[i] = el ?? undefined)} class="line" data-tuto={l.label.startsWith('Intérêts') ? 'interest' : undefined}>
@@ -204,10 +204,10 @@
   .nv :global(.big) { font-size: 46px; color: var(--gold); text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35), 0 0 22px rgba(255, 201, 74, 0.3); }
   .gauge { position: relative; height: 14px; border-radius: 7px; overflow: hidden; background: rgba(0, 0, 0, 0.45); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5); }
   .fill { position: absolute; inset: 0; transform-origin: left; transform: scaleX(0); transition: transform 0.9s var(--ease-out); background: linear-gradient(180deg, #ffe08a, var(--gold) 50%, var(--gold-deep)); }
-  .stamp { position: absolute; right: 8px; top: -14px; padding: 3px 12px; border-radius: 10px; background: #2a0f12; border: 3px solid var(--danger); color: #ffb3bb; font-family: var(--font-display); font-size: 17px; letter-spacing: 0.03em; transform: rotate(-5deg) scale(2.2); opacity: 0; transition: transform 0.28s cubic-bezier(0.2, 1.6, 0.5, 1), opacity 0.12s; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4); white-space: nowrap; }
+  .stamp { margin: 10px auto 0; width: fit-content; padding: 3px 12px; border-radius: 10px; background: #2a0f12; border: 3px solid var(--danger); color: #ffb3bb; font-family: var(--font-display); font-size: 17px; letter-spacing: 0.03em; transform: rotate(-5deg) scale(2.2); opacity: 0; transition: transform 0.28s cubic-bezier(0.2, 1.6, 0.5, 1), opacity 0.12s; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4); white-space: nowrap; }
   .stamp.on { transform: rotate(-5deg) scale(1); opacity: 1; }
 
-  .card { width: min(100%, 380px); min-height: 70px; display: flex; flex-direction: column; gap: 2px; padding: 8px 16px 10px; border-radius: 22px; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--panel-line), 0 5px 0 rgba(0, 0, 0, 0.28); }
+  .card { width: min(100%, 380px); display: flex; flex-direction: column; gap: 2px; padding: 8px 16px 10px; border-radius: 22px; background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--panel-line), 0 5px 0 rgba(0, 0, 0, 0.28); }
   .line { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--panel-line); font-size: 16px; font-weight: 700; animation: slide 0.3s var(--ease-out); }
   .line .lab { flex: 1; min-width: 0; line-height: 1.1; }
   .line b { font-size: 22px; font-weight: 400; }

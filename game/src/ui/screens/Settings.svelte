@@ -6,9 +6,11 @@
   import PageHeader from '../meta/PageHeader.svelte';
   import SettingsToggles from '../meta/SettingsToggles.svelte';
   import UpdateBlock from '../meta/UpdateBlock.svelte';
+  import HowToPlay from '../tutorial/HowToPlay.svelte';
 
   const info = getInfo();
   let step = $state<0 | 1 | 2>(0);
+  let help = $state(false);
 
   function wipe() {
     game.resetProgress();
@@ -25,6 +27,9 @@
     <h3>Mise à jour</h3>
     <section class="card"><UpdateBlock /></section>
 
+    <h3>Aide</h3>
+    <section class="card"><Button variant="secondary" full onclick={() => (help = true)}>Comment jouer</Button></section>
+
     <h3>À propos</h3>
     <section class="card about">
       <div class="line"><span>Tamarin</span><b class="num">{info.build ? `build ${info.build}` : `version ${info.version}`}</b></div>
@@ -40,6 +45,7 @@
   </div>
 </div>
 
+{#if help}<HowToPlay onclose={() => (help = false)} />{/if}
 {#if step === 1}
   <Confirm title="Effacer la progression ?" text="Tous tes succès, statistiques et déblocages seront perdus." yes="Continuer" danger onyes={() => (step = 2)} onclose={() => (step = 0)} />
 {:else if step === 2}

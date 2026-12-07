@@ -25,19 +25,19 @@
 </script>
 
 <div class="bottom">
-  <div class="pips" aria-label="Cueillettes restantes : {moves}">
+  <div class="pips" data-tuto="pips" aria-label="Cueillettes restantes : {moves}">
     <span class="cap">Cueillettes</span>
     {#each Array.from({ length: pips }, (_, i) => i) as i (i)}<i class="pip" class:used={i >= moves}></i>{/each}
   </div>
   <div class="bar">
     {#if mode === 'play'}
-      <div class="grow">
+      <div class="grow" data-tuto="toss">
         <Button variant="secondary" full disabled={disabled || b.tossesLeft <= 0} onclick={onToss}>
           Balancer <span class="cnt num" class:zero={b.tossesLeft <= 0}>{b.tossesLeft}</span>
         </Button>
       </div>
     {:else}
-      <div class="grow confirm">
+      <div class="grow confirm" data-tuto="toss">
         <Button variant="primary" full disabled={selCount === 0} onclick={onConfirm}>{confirmLabel} ({selCount}/{selMax})</Button>
         <Button variant="ghost" label="Annuler" onclick={onCancel}>✕</Button>
       </div>

@@ -3,7 +3,7 @@
   import Num from '../components/Num.svelte';
   import { fmt, fmtZeste } from '../fmt';
 
-  let { view, minChain }: { view: ScoreView; minChain: number } = $props();
+  let { view, minChain, bossHint = '' }: { view: ScoreView; minChain: number; bossHint?: string } = $props();
 
   let root: HTMLElement;
   let pulpeEl = $state<HTMLElement>();
@@ -40,18 +40,22 @@
     <div bind:this={labelEl} class="label">
       {#if view.label}<span class="lab">{view.label}</span>{/if}
       <span class="len">{view.length} {view.length > 1 ? 'fruits' : 'fruit'}</span>
+      {#if bossHint === 'anaconda' && view.mode === 'live'}<span class="bh" class:bad={view.length < 5}>{view.length < 5 ? 'Zeste ÷2 : vise 5 fruits' : 'Seuil de 5 atteint'}</span>{/if}
+      {#if bossHint === 'jaguar' && view.mode === 'live'}<span class="bh">Au moins autant que la précédente</span>{/if}
     </div>
     <div class="row">
-      <div bind:this={pulpeEl} class="box p"><span class="cap">PULPE</span><Num class="v" value={view.pulpe} format={fmt} duration={180} /></div>
+      <div bind:this={pulpeEl} class="box p" data-tuto="pulpe"><span class="cap">PULPE</span><Num class="v" value={view.pulpe} format={fmt} duration={180} /></div>
       <span class="op">×</span>
-      <div bind:this={zesteEl} class="box z"><span class="cap">ZESTE</span><Num class="v" value={view.zeste} format={fmtZeste} duration={180} /></div>
+      <div bind:this={zesteEl} class="box z" data-tuto="zeste"><span class="cap">ZESTE</span><Num class="v" value={view.zeste} format={fmtZeste} duration={180} /></div>
       <span class="op">=</span>
-      <div bind:this={nectarEl} class="nect">{#if nectar !== null}<Num value={nectar} duration={500} />{:else}<span class="num dim">?</span>{/if}</div>
+      <div bind:this={nectarEl} class="nect" data-tuto="nectar">{#if nectar !== null}<Num value={nectar} duration={500} />{:else}<span class="num dim">?</span>{/if}</div>
     </div>
   </div>
 </div>
 
 <style>
+  .bh { font-size: 11.5px; font-weight: 800; color: #9be3a8; }
+  .bh.bad { color: #ff8a97; }
   .score { position: relative; height: 76px; display: flex; flex-direction: column; justify-content: center; padding: 0 10px; }
   .inner.off { visibility: hidden; }
   .inner { display: flex; flex-direction: column; justify-content: center; }

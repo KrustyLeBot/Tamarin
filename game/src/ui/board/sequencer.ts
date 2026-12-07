@@ -14,7 +14,7 @@ export interface BoardApi {
   swirlOut(): void;
   flyAway(cells: number[]): void;
   greyOut(): void;
-  queueAct(cells: number[], what: string): void;
+  queueAct(cells: number[], what: string, tileIds?: number[]): void;
 }
 
 export interface FxApi {
@@ -268,7 +268,21 @@ export async function playEvents(events: GameEvent[], c: SeqCtx): Promise<void> 
       }
       case 'bossAct': {
         hud.bossPulse();
-        board.queueAct(e.cells, e.what);
+        if (e.what === 'mute') {
+          // `cells` are totem slots here, not board cells.
+          for (const slot of e.cells) {
+            const u = after.totems[slot]?.uid;
+            if (u !== undefined) hud.bumpTotem(u);
+          }
+          audio.sfx('bossAct');
+        } else if (e.what === 'poison') {
+          for (const c of e.cells) {
+            const p = board.cellCenter(c);
+            fx.burst(p.x, p.y, '#8fe04a', 14, 1.1);
+            fx.ring(p.x, p.y, '#8fe04a', 80);
+          }
+          audio.sfx('bossAct');
+        } else board.queueAct(e.cells, e.what, e.tileIds);
         await sleep(300);
         break;
       }
