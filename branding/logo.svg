@@ -1,4 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" rx="112" fill="#0d1f17"/>
-  <circle cx="256" cy="256" r="150" fill="#ffd93b"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f5a3c"/><stop offset="1" stop-color="#07140f"/></linearGradient>
+    <clipPath id="tile"><rect width="512" height="512" rx="116"/></clipPath>
+    <radialGradient id="moon" cx="0.5" cy="0.42" r="0.5"><stop offset="0" stop-color="#ffd76a" stop-opacity="0.55"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <rect x="6" y="6" width="500" height="500" rx="110" fill="none" stroke="#2f7a52" stroke-width="3"/>
+  <circle cx="256" cy="230" r="210" fill="url(#moon)"/>
+  <g transform="translate(256 262) scale(1.12) translate(-256 -262)"><circle cx="146" cy="232" r="34" fill="#55575e"/><circle cx="366" cy="232" r="34" fill="#55575e"/>
+  <circle cx="146" cy="232" r="18" fill="#000" opacity="0.25"/><circle cx="366" cy="232" r="18" fill="#000" opacity="0.25"/>
+  <ellipse cx="256" cy="246" rx="112" ry="116" fill="#7d8088"/>
+  <ellipse cx="256" cy="200" rx="92" ry="60" fill="#fff" opacity="0.08"/>
+  <path d="M186 160 Q256 110 326 160 Q300 176 256 176 Q212 176 186 160Z" fill="#5c4a3c"/>
+  <path d="M176 250 Q176 186 222 190 Q256 204 290 190 Q336 186 336 250 Q336 330 256 336 Q176 330 176 250Z" fill="#2a2526"/>
+  <circle cx="220" cy="244" r="25" fill="#fff"/>
+  <circle cx="220" cy="246" r="20" fill="#e8a23a"/>
+  <circle cx="220" cy="247" r="11" fill="#14100f"/>
+  <circle cx="226" cy="239" r="5.5" fill="#fff"/>
+  <circle cx="292" cy="244" r="25" fill="#fff"/>
+  <circle cx="292" cy="246" r="20" fill="#e8a23a"/>
+  <circle cx="292" cy="247" r="11" fill="#14100f"/>
+  <circle cx="298" cy="239" r="5.5" fill="#fff"/>
+  <ellipse cx="256" cy="296" rx="44" ry="34" fill="#3a3334"/>
+  <path d="M244 282 Q256 274 268 282 Q262 292 256 292 Q250 292 244 282Z" fill="#0e0b0b"/>
+  <path d="M238 304 Q256 320 274 304" fill="none" stroke="#0e0b0b" stroke-width="5" stroke-linecap="round"/>
+  <path transform="translate(256 0) scale(1 1)" d="M6 292 Q40 268 84 286 Q140 310 150 366 Q156 410 122 424 Q142 392 118 362 Q92 330 44 326 Q16 324 6 308Z" fill="#ffffff"/>
+  <path transform="translate(256 0) scale(-1 1)" d="M6 292 Q40 268 84 286 Q140 310 150 366 Q156 410 122 424 Q142 392 118 362 Q92 330 44 326 Q16 324 6 308Z" fill="#ffffff"/>
+  <path d="M244 282 Q256 274 268 282 Q262 292 256 292 Q250 292 244 282Z" fill="#0e0b0b"/></g>
 </svg>
