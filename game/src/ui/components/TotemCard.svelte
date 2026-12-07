@@ -4,9 +4,16 @@
   import Art from './Art.svelte';
 
   let {
-    inst, run, size = 's', badge, muted = false, selected = false, price, onclick,
+    inst, run, size = 's', badge, muted = false, selected = false, price, affordable = true, artSize, width, onclick,
   }: {
-    inst: TotemInst; run: RunState; size?: 's' | 'l'; badge?: string; muted?: boolean; selected?: boolean; price?: number; onclick?: (e: MouseEvent) => void;
+    inst: TotemInst; run: RunState; size?: 's' | 'l'; badge?: string; muted?: boolean; selected?: boolean; price?: number;
+    /** False paints the price red (shop offers the player cannot pay). */
+    affordable?: boolean;
+    /** Overrides the art size of the `l` card (narrow shelves). */
+    artSize?: number;
+    /** Overrides the width of the `l` card, in px. */
+    width?: number;
+    onclick?: (e: MouseEvent) => void;
   } = $props();
 
   const def = $derived(totemDef(inst.id));
@@ -24,14 +31,15 @@
   export function el(): HTMLElement { return root; }
 </script>
 
-<button bind:this={root} class="card {size} r-{def.rarity}" class:muted class:selected {onclick} aria-label={def.name}>
-  <span class="art"><Art name={def.art} size={size === 's' ? 40 : 76} /></span>
+<button bind:this={root} class="card {size} r-{def.rarity}" class:muted class:selected style={width ? `width:${width}px` : undefined} {onclick} aria-label={def.name}>
+  <span class="art"><Art name={def.art} size={artSize ?? (size === 's' ? 40 : 76)} /></span>
   {#if size === 'l'}
     <span class="name">{def.name}</span>
     <span class="rar">{rarityLabel[def.rarity]}</span>
   {/if}
+  {#if muted}<span class="zzz" aria-label="Muet"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M4 9v6h4l5 4V5L8 9Zm12.3 0.3 4.4 4.4m0-4.4-4.4 4.4" fill="#fff" stroke="#fff" stroke-width="2" stroke-linecap="round" /></svg>zzz</span>{/if}
   {#if live}<span class="badge num">{live}</span>{/if}
-  {#if price !== undefined}<span class="price num"><Art name="chestnut" size={16} />{price}</span>{/if}
+  {#if price !== undefined}<span class="price num" class:poor={!affordable}><Art name="chestnut" size={16} />{price}</span>{/if}
 </button>
 
 <style>
@@ -56,6 +64,9 @@
   .l .rar { position: relative; font-size: 12px; font-weight: 700; color: var(--rc); }
   .l .badge { font-size: 14px; bottom: auto; top: -9px; }
   .price { position: absolute; bottom: -12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 3px; padding: 2px 10px 2px 6px; border-radius: 12px; background: #1a1305; border: 2px solid var(--gold-deep); color: var(--gold); font-size: 16px; }
-  .muted { filter: grayscale(1) brightness(0.6); }
+  .price.poor { color: var(--danger); border-color: #8a2a36; background: #240a0e; }
+  .muted { --rc: #5f7a69; background: linear-gradient(180deg, #1c3126, #13241b); }
+  .muted .art, .muted .name, .muted .rar { filter: grayscale(1) brightness(0.55); }
+  .zzz { position: absolute; top: -6px; right: -4px; display: flex; align-items: center; gap: 2px; padding: 1px 6px 1px 4px; border-radius: 9px; background: #7a1f2b; color: #fff; font-size: 11px; font-weight: 800; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4); }
   .selected { box-shadow: inset 0 0 0 3px var(--leaf), 0 0 14px rgba(94, 224, 138, 0.5), 0 4px 0 rgba(0, 0, 0, 0.35); }
 </style>

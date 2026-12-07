@@ -6,11 +6,11 @@ export const PROFILES: Record<string, Profile> = {
     shop: 'first', samples: 0, sampleBudget: 0, items: false, gainWeight: 0, rerolls: 0, slip: 0.15,
   },
   solid: {
-    name: 'solid', budget: 1200, keep: 4, toss: 'smart', tossCands: 4, tossSamples: 2, tossBudget: 300, lookahead: 0,
-    shop: 'mc', samples: 3, sampleBudget: 300, items: true, gainWeight: 50, rerolls: 1, slip: 0,
+    name: 'solid', budget: 1200, keep: 4, toss: 'smart', tossCands: 4, tossSamples: 2, tossBudget: 250, lookahead: 0,
+    shop: 'mc', samples: 3, sampleBudget: 45, items: true, gainWeight: 50, rerolls: 1, slip: 0,
   },
   expert: {
     name: 'expert', budget: 3500, keep: 6, toss: 'smart', tossCands: 7, tossSamples: 4, tossBudget: 500, lookahead: 3,
-    shop: 'mc', samples: 6, sampleBudget: 500, items: true, gainWeight: 50, rerolls: 3, slip: 0,
+    shop: 'mc', samples: 6, sampleBudget: 250, items: true, gainWeight: 50, rerolls: 3, slip: 0,
   },
 };

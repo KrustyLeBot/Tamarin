@@ -106,7 +106,8 @@ export function buildCtx(run: RunState, path: number[], rand: Rand | null): Scor
 
 const hasFx = (fx: Fx | void): fx is Fx => !!fx && (!!fx.pulpe || !!fx.zeste || (fx.xZeste !== undefined && fx.xZeste !== 1) || !!fx.noix);
 
-export function scoreChain(run: RunState, path: number[], rand: Rand | null): ScoreResult {
+/** `quiet` skips building the events: the simulator scores thousands of candidate chains and only reads the numbers. */
+export function scoreChain(run: RunState, path: number[], rand: Rand | null, quiet = false): ScoreResult {
   const c = buildCtx(run, path, rand);
   const events: GameEvent[] = [];
   const boss = c.branch.boss ? bossDef(c.branch.boss) : null;
@@ -124,12 +125,12 @@ export function scoreChain(run: RunState, path: number[], rand: Rand | null): Sc
   const baseZeste = lengthZeste(c.length) + (kindLevel(run, c.kind) - 1) * LEVEL_ZESTE;
   c.pulpe = Math.max(0, basePulpe);
   c.zeste = Math.max(1, baseZeste);
-  events.push({ t: 'base', label: chainLabel(c.length), pulpe: c.pulpe, zeste: c.zeste, p: c.pulpe, z: c.zeste });
+  if (!quiet) events.push({ t: 'base', label: chainLabel(c.length), pulpe: c.pulpe, zeste: c.zeste, p: c.pulpe, z: c.zeste });
 
   c.tiles.forEach((tile, index) => {
     const cell = path[index];
     if (boss?.tileScores && !boss.tileScores(c, tile, index)) {
-      events.push({ t: 'tile', index, cell, tileId: tile.id, fx: {}, src: { by: 'tile' }, again: false, dead: true, p: c.pulpe, z: c.zeste });
+      if (!quiet) events.push({ t: 'tile', index, cell, tileId: tile.id, fx: {}, src: { by: 'tile' }, again: false, dead: true, p: c.pulpe, z: c.zeste });
       return;
     }
     let triggers = 1;
@@ -141,12 +142,12 @@ export function scoreChain(run: RunState, path: number[], rand: Rand | null): Sc
       if (mod?.xZeste) own.xZeste = mod.xZeste;
       if (mod?.noix) own.noix = mod.noix;
       apply(own);
-      events.push({ t: 'tile', index, cell, tileId: tile.id, fx: own, src: { by: 'tile' }, again: k > 0, p: c.pulpe, z: c.zeste });
+      if (!quiet) events.push({ t: 'tile', index, cell, tileId: tile.id, fx: own, src: { by: 'tile' }, again: k > 0, p: c.pulpe, z: c.zeste });
       for (const tt of totems) {
         const fx = tt.def.onTile?.(c, tile, index, tt.inst);
         if (!hasFx(fx)) continue;
         apply(fx);
-        events.push({ t: 'tile', index, cell, tileId: tile.id, fx, src: { by: 'totem', slot: tt.slot }, again: k > 0, p: c.pulpe, z: c.zeste });
+        if (!quiet) events.push({ t: 'tile', index, cell, tileId: tile.id, fx, src: { by: 'totem', slot: tt.slot }, again: k > 0, p: c.pulpe, z: c.zeste });
       }
     }
   });
@@ -154,29 +155,29 @@ export function scoreChain(run: RunState, path: number[], rand: Rand | null): Sc
   for (const hit of c.blasted) {
     const fx: Fx = { pulpe: tilePulpe(run, hit.tile) + (modOf(hit.tile)?.pulpe ?? 0) };
     apply(fx);
-    events.push({ t: 'blast', cell: hit.cell, tileId: hit.tile.id, from: hit.from, fx, p: c.pulpe, z: c.zeste });
+    if (!quiet) events.push({ t: 'blast', cell: hit.cell, tileId: hit.tile.id, from: hit.from, fx, p: c.pulpe, z: c.zeste });
   }
 
   for (const tt of totems) {
     const fx = tt.def.onScore?.(c, tt.inst);
     if (!hasFx(fx)) continue;
     apply(fx);
-    events.push({ t: 'totem', slot: tt.slot, fx, p: c.pulpe, z: c.zeste });
+    if (!quiet) events.push({ t: 'totem', slot: tt.slot, fx, p: c.pulpe, z: c.zeste });
   }
 
   const bossFx = boss?.onScore?.(c);
   if (hasFx(bossFx)) {
     apply(bossFx);
-    events.push({ t: 'boss', fx: bossFx, p: c.pulpe, z: c.zeste });
+    if (!quiet) events.push({ t: 'boss', fx: bossFx, p: c.pulpe, z: c.zeste });
   }
 
   if (c.branch.nextX !== 1) {
     const fx: Fx = { xZeste: c.branch.nextX };
     apply(fx);
-    events.push({ t: 'bonus', label: 'Sève dorée', fx, p: c.pulpe, z: c.zeste });
+    if (!quiet) events.push({ t: 'bonus', label: 'Sève dorée', fx, p: c.pulpe, z: c.zeste });
   }
 
   const score = Math.floor(c.pulpe * c.zeste);
-  events.push({ t: 'total', pulpe: c.pulpe, zeste: c.zeste, score, branchScore: c.branch.score + score, quota: c.branch.quota, kind: c.kind, count: c.count, length: c.length });
+  if (!quiet) events.push({ t: 'total', pulpe: c.pulpe, zeste: c.zeste, score, branchScore: c.branch.score + score, quota: c.branch.quota, kind: c.kind, count: c.count, length: c.length });
   return { ctx: c, events, pulpe: c.pulpe, zeste: c.zeste, score, noix };
 }

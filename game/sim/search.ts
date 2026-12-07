@@ -25,7 +25,7 @@ function adjacency(cols: number, rows: number, diagonals: boolean, reach: number
     const out: number[] = [];
     for (let dy = -reach; dy <= reach; dy++) {
       for (let dx = -reach; dx <= reach; dx++) {
-        if (dx === 0 && dy === 0) continue;
+        if ((dx === 0 && dy === 0) || (!diagonals && dx !== 0 && dy !== 0)) continue;
         const nc = c + dx;
         const nr = r + dy;
         if (nc < 0 || nc >= cols || nr < 0 || nr >= rows) continue;
@@ -38,6 +38,9 @@ function adjacency(cols: number, rows: number, diagonals: boolean, reach: number
   return table;
 }
 
+/** Counters for profiling the bots (calls and scored chains per budget). */
+export const searchStats: Record<number, { calls: number; scored: number; ms: number }> = {};
+
 export interface SearchOpts {
   /** Maximum number of scored chains. */
   budget: number;
@@ -49,6 +52,15 @@ export interface SearchOpts {
 
 /** Best chains of the board, best first. */
 export function searchChains(run: RunState, opts: SearchOpts): Cand[] {
+  const t0 = performance.now();
+  const res = searchInner(run, opts);
+  const st = (searchStats[opts.budget] ??= { calls: 0, scored: 0, ms: 0 });
+  st.calls++;
+  st.ms += performance.now() - t0;
+  return res;
+}
+
+function searchInner(run: RunState, opts: SearchOpts): Cand[] {
   const b = run.b!;
   const { cols, rows, minChain, jumps, diagonals } = b.rules;
   const reach = jumps > 0 ? 2 : 1;
@@ -57,11 +69,13 @@ export function searchChains(run: RunState, opts: SearchOpts): Cand[] {
   const found: Cand[] = [];
   let floor = -1;
   let left = opts.budget;
+  let scoredCount = 0;
   let done = false;
 
   const record = (path: number[]): void => {
     left--;
-    const res = scoreChain(run, path, null);
+    scoredCount++;
+    const res = scoreChain(run, path, null, true);
     if (found.length >= keep && res.score <= floor) return;
     found.push({ path: [...path], score: res.score, noix: res.noix });
     if (found.length > keep * 2) {
@@ -72,23 +86,24 @@ export function searchChains(run: RunState, opts: SearchOpts): Cand[] {
     if (opts.enough !== undefined && res.score >= opts.enough) done = true;
   };
 
-  // Totems can bridge kinds (Greffon), so the generic test is cached per pair.
-  const linkTable = new Map<string, boolean>();
-  const link = (a: string, c: string): boolean => {
-    const key = a < c ? `${a}|${c}` : `${c}|${a}`;
-    let v = linkTable.get(key);
-    if (v === undefined) {
-      v = kindsLink(run, a, c);
-      linkTable.set(key, v);
-    }
-    return v;
-  };
+  // Kinds as small integers and the "may share a chain" relation as a matrix (totems can bridge kinds).
+  const kindIndex = new Map<string, number>();
+  for (const t of b.board) if (t && !kindIndex.has(t.kind)) kindIndex.set(t.kind, kindIndex.size);
+  const K = kindIndex.size;
+  const linkM = new Uint8Array(K * K);
+  for (const [ka, ia] of kindIndex) for (const [kb, ib] of kindIndex) linkM[ia * K + ib] = kindsLink(run, ka, kb) ? 1 : 0;
+  const n = b.board.length;
+  const kd = new Int16Array(n).fill(-1);
+  for (let cell = 0; cell < n; cell++) {
+    const t = b.board[cell];
+    if (t && !isWild(t)) kd[cell] = kindIndex.get(t.kind)!;
+  }
 
   const boss = b.boss ? bossDef(b.boss) : null;
   const pathUsable = !!boss?.usable;
-  const visited = new Uint8Array(b.board.length);
+  const visited = new Uint8Array(n);
   const path: number[] = [];
-  const kindsInPath: string[] = [];
+  const inPath: number[] = [];
 
   const usable = (cell: number): boolean => {
     const t = b.board[cell];
@@ -96,48 +111,63 @@ export function searchChains(run: RunState, opts: SearchOpts): Cand[] {
     return pathUsable ? tileUsable(run, b, cell, path) : true;
   };
 
+  // What can follow a path depends only on the set of cells used and on the last one: each such state is expanded once.
+  const states = new Set<number>();
+  let maskLo = 0;
+  let maskHi = 0;
+  const flip = (cell: number): void => {
+    if (cell < 24) maskLo ^= 1 << cell;
+    else maskHi ^= 1 << (cell - 24);
+  };
+
   const grow = (): void => {
     if (done || left <= 0) return;
+    const last = path[path.length - 1];
+    const key = (maskHi * 16777216 + maskLo) * 64 + last;
+    if (states.has(key)) return;
+    states.add(key);
     if (path.length >= minChain) record(path);
     if (done || left <= 0) return;
-    const last = path[path.length - 1];
     for (const cell of adj[last]) {
       if (visited[cell]) continue;
       if (reach === 2) {
         if (!canExtend(run, path, cell)) continue;
       } else {
         if (!usable(cell)) continue;
-        const t = b.board[cell]!;
-        if (!isWild(t)) {
+        const k = kd[cell];
+        if (k >= 0) {
           let ok = true;
-          for (const k of kindsInPath) if (!link(k, t.kind)) { ok = false; break; }
+          for (let i = 0; i < inPath.length; i++) if (!linkM[inPath[i] * K + k]) { ok = false; break; }
           if (!ok) continue;
         }
       }
-      const t = b.board[cell]!;
-      const wild = isWild(t);
+      const k = kd[cell];
       visited[cell] = 1;
+      flip(cell);
       path.push(cell);
-      if (!wild) kindsInPath.push(t.kind);
+      if (k >= 0) inPath.push(k);
       grow();
-      if (!wild) kindsInPath.pop();
+      if (k >= 0) inPath.pop();
       path.pop();
+      flip(cell);
       visited[cell] = 0;
       if (done || left <= 0) return;
     }
   };
 
   const starts: number[] = [];
-  for (let cell = 0; cell < b.board.length; cell++) if (usable(cell)) starts.push(cell);
+  for (let cell = 0; cell < n; cell++) if (usable(cell)) starts.push(cell);
   for (const cell of starts) {
     if (done || left <= 0) break;
-    const t = b.board[cell]!;
+    const k = kd[cell];
     visited[cell] = 1;
+    flip(cell);
     path.push(cell);
-    if (!isWild(t)) kindsInPath.push(t.kind);
+    if (k >= 0) inPath.push(k);
     grow();
-    kindsInPath.length = 0;
+    inPath.length = 0;
     path.length = 0;
+    flip(cell);
     visited[cell] = 0;
   }
 
@@ -157,14 +187,13 @@ export function searchChains(run: RunState, opts: SearchOpts): Cand[] {
     for (const s of tried) {
       if (done) break;
       path.length = 0;
-      kindsInPath.length = 0;
+      inPath.length = 0;
       visited.fill(0);
       let cell = s.cell;
       while (true) {
-        const t = b.board[cell]!;
         visited[cell] = 1;
         path.push(cell);
-        if (!isWild(t)) kindsInPath.push(t.kind);
+        if (kd[cell] >= 0) inPath.push(kd[cell]);
         if (path.length >= minChain && path.length >= 5) {
           if (left <= 0) break;
           record(path);
@@ -173,8 +202,8 @@ export function searchChains(run: RunState, opts: SearchOpts): Cand[] {
         let bestDeg = 99;
         for (const o of adj[cell]) {
           if (visited[o] || !usable(o)) continue;
-          const to = b.board[o]!;
-          if (!isWild(to) && kindsInPath.some((k) => !link(k, to.kind))) continue;
+          const ko = kd[o];
+          if (ko >= 0 && inPath.some((k) => !linkM[k * K + ko])) continue;
           const d = degree(o);
           if (d < bestDeg) {
             bestDeg = d;
@@ -188,6 +217,7 @@ export function searchChains(run: RunState, opts: SearchOpts): Cand[] {
     visited.fill(0);
   }
 
+  (searchStats[opts.budget] ??= { calls: 0, scored: 0, ms: 0 }).scored += scoredCount;
   found.sort((x, y) => y.score - x.score);
   return found.slice(0, keep);
 }

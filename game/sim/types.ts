@@ -35,8 +35,9 @@ export interface RunSpec {
   locked?: string[];
   /** Multiplies every quota (experiments only). */
   quotaMult?: number;
-  /** Totems forced into the first shop (experiments only). */
   measure?: boolean;
+  /** Profile fields to override (experiments on the bot itself). */
+  set?: Record<string, number | string>;
 }
 
 export interface BranchRecord {

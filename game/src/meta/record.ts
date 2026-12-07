@@ -155,3 +155,24 @@ export function recordAction(
   }
   return { profile: p, earned, summary };
 }
+
+/**
+ * Leaving an unfinished expedition for good counts as losing it: same statistics, history entry and
+ * daily result as a defeat, recorded once (an already ended run is left alone).
+ */
+export function recordAbandon(
+  profile: Profile,
+  run: RunState,
+  now: Date = new Date(),
+): { profile: Profile; earned: AchievementDef[]; summary: RunSummary | null } {
+  if (run.phase === 'won' || run.phase === 'lost') return { profile, earned: [], summary: null };
+  // No branch in play: the predator of the current branch did not kill anybody.
+  const lost: RunState = { ...structuredClone(run), phase: 'lost', b: null };
+  const res = recordAction(profile, run, lost, [], now);
+  // Achievements for losing (a fall at étage 1) must be lost to the climb, not walked away from.
+  const revoked = res.earned.filter((d) => !d.test({ profile: res.profile, run: lost, events: [], ended: null }));
+  if (revoked.length === 0) return res;
+  const ids = new Set(revoked.map((d) => d.id));
+  res.profile.achievements = res.profile.achievements.filter((id) => !ids.has(id));
+  return { ...res, earned: res.earned.filter((d) => !ids.has(d.id)) };
+}

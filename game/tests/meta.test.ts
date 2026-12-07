@@ -13,7 +13,7 @@ import { fmt, fmtSigned, fmtZeste, plural } from '../src/meta/format';
 import {
   PROFILE_VERSION, defaultProfile, loadProfile, lockedIds, maxAltitude, migrateProfile, saveProfile, troupeUnlocked,
 } from '../src/meta/profile';
-import { recordAction } from '../src/meta/record';
+import { recordAbandon, recordAction } from '../src/meta/record';
 import { loadRun, runMatchesContent, saveRun } from '../src/meta/runSave';
 import type { AchievementDef, Profile } from '../src/meta/types';
 import { bestChain } from '../sim/bot';
@@ -615,5 +615,49 @@ describe('formatting', () => {
     expect(plural(1.5, 'fruit', 'fruits')).toBe('fruit');
     expect(plural(2, 'fruit', 'fruits')).toBe('fruits');
     expect(plural(-3, 'fruit', 'fruits')).toBe('fruits');
+  });
+});
+
+describe('abandoning a run', () => {
+  const started = (seed: string, mode: 'normal' | 'daily' = 'normal'): RunState => {
+    const run = act(fresh(seed, mode, 1), { a: 'start' }).run;
+    run.b!.boss = 'ocelot';
+    return run;
+  };
+
+  it('records a loss once, without blaming the predator', () => {
+    const run = started('meta-abandon');
+    const r = recordAbandon(defaultProfile(), run, NOW);
+    expect(r.summary).toMatchObject({ won: false, killer: null, troupe: 'empereur', altitude: 1, mode: 'normal', etage: 1 });
+    expect(r.profile.stats).toMatchObject({ runs: 1, wins: 0 });
+    expect(r.profile.stats.troupeRuns.empereur).toBe(1);
+    expect(r.profile.history).toHaveLength(1);
+    // The run given in is not touched.
+    expect(run.phase).toBe('branch');
+  });
+
+  it('leaves a run that already ended alone', () => {
+    const run = withPhase(started('meta-abandon-ended'), { phase: 'lost' });
+    const profile = defaultProfile();
+    const r = recordAbandon(profile, run, NOW);
+    expect(r.summary).toBeNull();
+    expect(r.profile).toBe(profile);
+  });
+
+  it('closes the daily of the day as lost', () => {
+    const key = localDateKey(NOW);
+    const r = recordAbandon(defaultProfile(), started(dailySeed(key), 'daily'), NOW);
+    expect(r.profile.daily.history[key]).toMatchObject({ won: false, etage: 1 });
+    expect(r.profile.stats).toMatchObject({ dailyPlayed: 1, dailyWon: 0 });
+    expect(canPlayDaily(r.profile, NOW)).toBe(false);
+  });
+
+  it('does not award achievements that need the run to be lost', () => {
+    const lostOnly: AchievementDef = { id: 'fall', name: 'Fall', desc: '', art: 'x', test: (c) => c.ended === 'lost' };
+    const always: AchievementDef = { id: 'runs_1', name: 'Runs', desc: '', art: 'x', test: (c) => c.profile.stats.runs >= 1 };
+    setAchievementDefs([lostOnly, always]);
+    const r = recordAbandon(defaultProfile(), started('meta-abandon-ach'), NOW);
+    expect(r.earned.map((a) => a.id)).toEqual(['runs_1']);
+    expect(r.profile.achievements).toEqual(['runs_1']);
   });
 });

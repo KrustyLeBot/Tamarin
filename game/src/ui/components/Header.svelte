@@ -14,7 +14,7 @@
   {:else}<span class="sp"></span>{/if}
   <h2>{title}</h2>
   {#if noix !== undefined}
-    <div class="noix"><Art name="chestnut" size={26} /><Num class="n" value={noix} duration={350} /></div>
+    <div class="noix" data-noix><Art name="chestnut" size={26} /><Num class="n" value={noix} duration={350} /></div>
   {:else}<span class="sp"></span>{/if}
 </div>
 

@@ -1,7 +1,10 @@
 // Test hooks for automated driving: window.__tamarin (dev server or ?debug only).
 import { bestChain } from '../../sim/bot';
-import { newRun, type Action, type NewRunOptions, type RunState } from '../core';
+import { REG, newRun, type Action, type NewRunOptions, type RunState } from '../core';
+import type { UpdateState } from '../platform/bridge';
+import type { Profile } from '../meta/types';
 import { game } from './game.svelte';
+import { update } from './update.svelte';
 
 declare global {
   interface Window {
@@ -29,6 +32,18 @@ export function installDebug(): void {
     makeRun: (opts: NewRunOptions) => newRun(opts),
     setRun: (run: RunState) => game.setRun(run),
     settle: () => game.settle(),
+    get profile(): Profile {
+      return game.profile;
+    },
+    setProfile: (p: Profile) => game.setProfile(p),
+    setUpdate: (s: UpdateState) => update.setFake(s),
+    contentIds: () => ({
+      totems: [...REG.totems.keys()],
+      bosses: [...REG.bosses.keys()],
+      items: [...REG.items.keys()],
+      mods: [...REG.mods.keys()],
+    }),
+    openHome: (s: typeof game.homeScreen) => (game.homeScreen = s),
     bestChain: (): number[] => (game.run?.b ? (bestChain(game.run, 1500)?.path ?? []) : []),
   };
 }

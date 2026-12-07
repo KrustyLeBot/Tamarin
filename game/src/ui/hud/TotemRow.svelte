@@ -9,10 +9,12 @@
     badges: Record<number, string>;
     hidden: Record<number, boolean>;
     disabled: boolean;
+    /** Totems silenced by a predator (uid → true), shown greyed with a mute badge. */
+    muted?: Record<number, boolean>;
     onselect: (slot: number) => void;
     onmove: (from: number, to: number) => void;
   }
-  let { run, badges, hidden, disabled, onselect, onmove }: Props = $props();
+  let { run, badges, hidden, disabled, muted = {}, onselect, onmove }: Props = $props();
 
   const slots = $derived(Array.from({ length: Math.max(run.totemSlots, run.totems.length) }, (_, i) => i));
   const cards: Record<number, TotemCard | undefined> = {};
@@ -21,6 +23,13 @@
   export function card(uid: number): TotemCard | undefined {
     return cards[uid];
   }
+
+  const cellEls: Record<number, HTMLElement | undefined> = {};
+  /** The slot rectangle itself (a bought totem flies to it). */
+  export function cellEl(slot: number): HTMLElement | null {
+    return cellEls[slot] ?? null;
+  }
+  export function rowRef(): HTMLElement { return rowEl; }
 
   let drag = $state<{ slot: number; dx: number; dy: number; over: number } | null>(null);
   let press: { slot: number; id: number; x0: number; y0: number; timer: number; moved: boolean; started: boolean } | null = null;
@@ -80,10 +89,10 @@
   }
 </script>
 
-<div bind:this={rowEl} class="row" style="--n:{slots.length}">
+<div bind:this={rowEl} class="row" style="--n:{slots.length}" data-tuto="totems">
   {#each slots as i (i)}
     {@const inst = run.totems[i]}
-    <div class="cell" class:target={drag && drag.over === i && drag.slot !== i}>
+    <div bind:this={() => cellEls[i], (el) => (cellEls[i] = el ?? undefined)} class="cell" class:target={drag && drag.over === i && drag.slot !== i}>
       {#if inst}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
@@ -96,7 +105,7 @@
           onpointerup={up}
           onpointercancel={cancel}
         >
-          <TotemCard bind:this={() => cards[inst.uid], (c) => (c ? (cards[inst.uid] = c) : delete cards[inst.uid])} {inst} {run} badge={badges[inst.uid]} />
+          <TotemCard bind:this={() => cards[inst.uid], (c) => (c ? (cards[inst.uid] = c) : delete cards[inst.uid])} {inst} {run} badge={badges[inst.uid]} muted={!!muted[inst.uid]} />
         </div>
       {/if}
     </div>

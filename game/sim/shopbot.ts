@@ -54,6 +54,23 @@ interface Sample {
   base: number;
 }
 
+interface Samples {
+  list: Sample[];
+  /** Marginal value of each owned totem, by uid (valid for this set of boards and this row). */
+  owned: Map<number, number>;
+  /** Values already computed for these boards, by option. */
+  memo: Map<string, number>;
+}
+
+function memoised(samples: Samples, key: string, compute: () => number): number {
+  let v = samples.memo.get(key);
+  if (v === undefined) {
+    v = compute();
+    samples.memo.set(key, v);
+  }
+  return v;
+}
+
 function refreshRules(clone: RunState): void {
   const b = clone.b!;
   const rules = resolveRules(clone, b.boss);
@@ -69,7 +86,7 @@ function proxy(st: BotState, clone: RunState): number {
   return Math.max(1, best) * b.rules.moves * (1 + 0.04 * b.rules.tosses);
 }
 
-function makeSamples(st: BotState): Sample[] {
+function makeSamples(st: BotState, owned: Map<number, number> = new Map()): Samples {
   const out: Sample[] = [];
   const n = st.profile.samples;
   for (let i = 0; i < n; i++) {
@@ -94,20 +111,20 @@ function makeSamples(st: BotState): Sample[] {
     }
     out.push({ run: started, base: proxy(st, started) });
   }
-  return out;
+  return { list: out, owned, memo: new Map() };
 }
 
 /** Relative gain of a change applied to the sampled boards (0.2 = +20 % branch score). */
-function gainOf(st: BotState, samples: Sample[], mutate: (clone: RunState, k: number) => void): number {
-  if (samples.length === 0) return 0;
+function gainOf(st: BotState, samples: Samples, mutate: (clone: RunState, k: number) => void): number {
+  if (samples.list.length === 0) return 0;
   let sum = 0;
-  for (const s of samples) {
+  for (const s of samples.list) {
     const clone = lite(s.run);
     mutate(clone, clone.b!.moveIndex);
     refreshRules(clone);
     sum += proxy(st, clone) / s.base;
   }
-  return sum / samples.length - 1;
+  return sum / samples.list.length - 1;
 }
 
 const withTotem = (clone: RunState, inst: TotemInst, replace?: number): TotemInst => {
@@ -119,7 +136,11 @@ const withTotem = (clone: RunState, inst: TotemInst, replace?: number): TotemIns
   return copy;
 };
 
-function totemValue(st: BotState, samples: Sample[], inst: TotemInst, replace?: number): number {
+function totemValue(st: BotState, samples: Samples, inst: TotemInst, replace?: number): number {
+  return memoised(samples, `t${inst.uid}/${replace ?? ''}`, () => totemValueRaw(st, samples, inst, replace));
+}
+
+function totemValueRaw(st: BotState, samples: Samples, inst: TotemInst, replace?: number): number {
   const id = inst.id;
   let gain = gainOf(st, samples, (clone) => {
     withTotem(clone, inst, replace);
@@ -132,7 +153,9 @@ function totemValue(st: BotState, samples: Sample[], inst: TotemInst, replace?: 
 }
 
 /** Marginal value of a totem the bot owns: what the row loses without it. */
-function ownedValue(st: BotState, samples: Sample[], inst: TotemInst): number {
+function ownedValue(st: BotState, samples: Samples, inst: TotemInst): number {
+  const cached = samples.owned.get(inst.uid);
+  if (cached !== undefined) return cached;
   let loss = -gainOf(st, samples, (clone) => {
     const gone = clone.totems.find((t) => t.uid === inst.uid)!;
     clone.totems = clone.totems.filter((t) => t.uid !== inst.uid);
@@ -140,7 +163,9 @@ function ownedValue(st: BotState, samples: Sample[], inst: TotemInst): number {
   });
   loss = Math.max(0, loss / (1 - Math.min(0.9, loss))) ;
   if (PRIOR_GAIN[inst.id] !== undefined) loss = Math.max(loss, PRIOR_GAIN[inst.id]);
-  return loss * st.profile.gainWeight + (ECON[inst.id] ?? 0) * Math.min(remainingBranches(st.run), 14) * 0.5;
+  const value = loss * st.profile.gainWeight + (ECON[inst.id] ?? 0) * Math.min(remainingBranches(st.run), 14) * 0.5;
+  samples.owned.set(inst.uid, value);
+  return value;
 }
 
 // ---------------------------------------------------------------- options
@@ -149,7 +174,11 @@ const RUSE_VALUE: Record<string, number> = { sablier: 7, seve_doree: 6, lance_pi
 const GREFFE_VALUE: Record<string, number> = { bouture: 3.5, machette: 3, pinceau: 3, elagage: 3, clonage: 3.5 };
 const MOD_VALUE: Record<string, number> = { epice: 6, givre: 6, jumeau: 5, juteux: 4, explosif: 4, murissant: 4, dore: 3, cameleon: 3 };
 
-function itemValue(st: BotState, samples: Sample[], id: string): number {
+function itemValue(st: BotState, samples: Samples, id: string): number {
+  return memoised(samples, `i${id}`, () => itemValueRaw(st, samples, id));
+}
+
+function itemValueRaw(st: BotState, samples: Samples, id: string): number {
   const run = st.run;
   const def = itemDef(id);
   const kind = engraisKind(id);
@@ -163,7 +192,7 @@ function itemValue(st: BotState, samples: Sample[], id: string): number {
   if (RUSE_VALUE[id] !== undefined) return RUSE_VALUE[id];
   const mod = modOfItem(id);
   if (mod) {
-    const ref = samples[0]?.run;
+    const ref = samples.list[0]?.run;
     if (!ref) return MOD_VALUE[mod];
     const use = planBoardItem(ref, id);
     if (!use?.cells) return 0;
@@ -217,18 +246,12 @@ interface Choice {
   sell?: number;
 }
 
-function evaluateOffers(st: BotState, samples: Sample[]): { choices: Choice[]; weakest: { inst: TotemInst; value: number } | null } {
+function evaluateOffers(st: BotState, samples: Samples): { choices: Choice[]; weakest: { inst: TotemInst; value: number } | null } {
   const run = st.run;
   const shop = run.shop!;
   const choices: Choice[] = [];
   const full = run.totems.length >= run.totemSlots;
-  let weakest: { inst: TotemInst; value: number } | null = null;
-  if (full || run.totems.length > 0) {
-    for (const inst of run.totems) {
-      const value = ownedValue(st, samples, inst);
-      if (!weakest || value < weakest.value) weakest = { inst, value };
-    }
-  }
+  const weakest = full ? weakestOwned(st, samples) : null;
   const slotsFree = !full;
   const itemRoom = run.items.length < run.itemSlots;
   const all = [...shop.offers, ...shop.packs, ...(shop.upgrade ? [shop.upgrade] : [])];
@@ -270,15 +293,24 @@ function doAct(st: BotState, action: Parameters<typeof act>[1]): void {
   st.actions++;
 }
 
-function openPack(st: BotState): void {
+function weakestOwned(st: BotState, samples: Samples): { inst: TotemInst; value: number } | null {
+  let weakest: { inst: TotemInst; value: number } | null = null;
+  for (const inst of st.run.totems) {
+    const value = ownedValue(st, samples, inst);
+    if (!weakest || value < weakest.value) weakest = { inst, value };
+  }
+  return weakest;
+}
+
+function openPack(st: BotState, owned: Map<number, number>): void {
   const open = st.run.shop!.open;
   if (!open) return;
-  const samples = makeSamples(st);
+  const samples = makeSamples(st, owned);
   const run = st.run;
   let best = -Infinity;
   let bestIndex = -1;
   let sellFirst: number | undefined;
-  const { weakest } = evaluateOffers(st, samples);
+  const weakest = run.totems.length >= run.totemSlots ? weakestOwned(st, samples) : null;
   open.choices.forEach((choice: PackChoice, index) => {
     let v = -Infinity;
     let sell: number | undefined;
@@ -314,13 +346,17 @@ function openPack(st: BotState): void {
 export function runShop(st: BotState): void {
   const prof = st.profile;
   let rerolled = 0;
+  let samples: Samples | null = null;
+  // Marginal values of owned totems barely move within one shop: kept across fresh boards.
+  const owned = new Map<number, number>();
   for (let guard = 0; guard < 24; guard++) {
     const shop = st.run.shop!;
     if (shop.open) {
-      openPack(st);
+      openPack(st, owned);
+      samples = null;
       continue;
     }
-    const samples = makeSamples(st);
+    samples ??= makeSamples(st, owned);
     const { choices } = evaluateOffers(st, samples);
     choices.sort((a, b) => b.net - a.net);
     const top = choices[0];
@@ -331,12 +367,16 @@ export function runShop(st: BotState): void {
       }
       doAct(st, { a: 'buy', uid: top.offer.uid });
       if (top.offer.type === 'totem') orderTotems(st);
+      // Only what changes the boards' score needs fresh ones.
+      const scoring = top.offer.type === 'totem' || top.offer.type === 'pack' || (top.offer.type === 'item' && !!engraisKind(top.offer.item));
+      if (scoring) samples = null;
       continue;
     }
-    const rich = st.run.noix - shop.rerollCost;
+    // Spending above the interest cap costs nothing: only that surplus pays for rerolls.
+    const spare = st.run.noix - shop.rerollCost - st.run.eco.interestCap * INTEREST_STEP;
     const free = shop.freeRerolls > 0;
     const want = st.run.totems.length < st.run.totemSlots || (top && top.net > -3);
-    if (rerolled < prof.rerolls && (free || (rich >= 12 && want))) {
+    if (rerolled < prof.rerolls && (free || (spare >= 0 && want))) {
       rerolled++;
       doAct(st, { a: 'reroll' });
       continue;
