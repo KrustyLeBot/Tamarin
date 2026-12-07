@@ -1,0 +1,71 @@
+/* Art direction: the canopy at night. Deep greens, warm light, fruit as the only saturated colour. */
+@font-face { font-family: 'Baloo 2'; src: url('/fonts/baloo2.woff2') format('woff2'); font-weight: 400 800; font-display: block; }
+@font-face { font-family: 'Lilita One'; src: url('/fonts/lilita-one.woff2') format('woff2'); font-weight: 400; font-display: block; }
+
+:root {
+  --bg-0: #06120d;
+  --bg-1: #0d1f17;
+  --bg-2: #153324;
+  --bg-3: #1f4a33;
+  --panel: rgba(16, 40, 28, 0.82);
+  --panel-line: rgba(255, 244, 214, 0.1);
+  --ink: #f6f1e1;
+  --ink-dim: #9fb5a4;
+  --ink-faint: #5f7a69;
+
+  --gold: #ffc94a;
+  --gold-deep: #c98a12;
+  --pulpe: #4cc9ff;
+  --pulpe-deep: #1675b8;
+  --zeste: #ff8a3c;
+  --zeste-deep: #c44a12;
+  --leaf: #5ee08a;
+  --danger: #ff5a6a;
+
+  --r-commun: #a9bdb0;
+  --r-peu-commun: #4cc9ff;
+  --r-rare: #c77dff;
+  --r-legendaire: #ffc94a;
+
+  --font: 'Baloo 2', system-ui, sans-serif;
+  --font-display: 'Lilita One', 'Baloo 2', system-ui, sans-serif;
+
+  --radius-s: 10px;
+  --radius-m: 16px;
+  --radius-l: 24px;
+  --shadow: 0 6px 0 rgba(0, 0, 0, 0.28), 0 14px 28px rgba(0, 0, 0, 0.35);
+  --ease-out: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --ease-back: cubic-bezier(0.3, 1.6, 0.5, 1);
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-0);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.25;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+#app { height: 100%; }
+
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+img { -webkit-user-drag: none; }
+
+.num { font-family: var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+.pulpe { color: var(--pulpe); }
+.zeste { color: var(--zeste); }
+.noix { color: var(--gold); }
