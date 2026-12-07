@@ -80,8 +80,8 @@ export const BOSSES: BossDef[] = [
   },
   {
     id: 'anaconda', name: 'Anaconda', art: 'snake', minEtage: 2,
-    desc: 'Les chaînes de **moins de 5 fruits** ont un Zeste de **1**.',
-    onScore: (c) => (c.length < 5 && c.zeste > 1 ? { zeste: 1 - c.zeste } : undefined),
+    desc: 'Les chaînes de **moins de 5 fruits** ont un Zeste **divisé par 2**.',
+    onScore: (c) => (c.length < 5 ? { xZeste: 0.5 } : undefined),
   },
   {
     id: 'paresseux', name: 'Paresseux', art: 'sloth', minEtage: 2,

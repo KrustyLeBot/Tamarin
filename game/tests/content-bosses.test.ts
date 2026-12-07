@@ -63,10 +63,10 @@ describe('predators', () => {
     expect(start({ boss: 'harpie' }).b!.movesLeft).toBe(4);
   });
 
-  it('anaconda sets short chains to Zeste 1', () => {
+  it('anaconda halves the Zeste of short chains', () => {
     const run = start({ boss: 'anaconda', totems: ['gourmand'] });
     boardFrom(run, ALL_B);
-    expectScore(run, line(2, 0, 4), b4.p, 1);
+    expectScore(run, line(2, 0, 4), b4.p, (b4.z + 4) * 0.5);
     expectScore(run, line(2, 0, 5), b5.p, b5.z + 4);
   });
 

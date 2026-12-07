@@ -59,9 +59,9 @@ export const PEU_COMMUNS: TotemDef[] = [
   },
   {
     id: 'quatre_coins', name: 'Quatre coins', rarity: 'peu_commun', cost: 7, art: 'four_leaf_clover',
-    desc: '**×1,5 Zeste** par **coin** du plateau dans la chaîne.',
+    desc: 'Chaîne qui touche **un coin** du plateau : **×1,5 Zeste**. **Deux coins ou plus** : **×3 Zeste**.',
     unlock: 'score_10k',
-    onScore: (c) => (c.shape.corners > 0 ? { xZeste: 1.5 ** c.shape.corners } : undefined),
+    onScore: (c) => (c.shape.corners > 0 ? { xZeste: c.shape.corners === 1 ? 1.5 : 3 } : undefined),
   },
   {
     id: 'funambule', name: 'Funambule', rarity: 'peu_commun', cost: 7, art: 'circus_tent',
@@ -91,10 +91,10 @@ export const PEU_COMMUNS: TotemDef[] = [
   },
   {
     id: 'bonsai', name: 'Bonsaï', rarity: 'peu_commun', cost: 6, art: 'deciduous_tree',
-    desc: '**+1 Zeste** par fruit **en dessous de 50** dans le verger. (Actuellement **+{n}**.)',
-    vars: (_inst, run) => ({ n: Math.max(0, 50 - run.deck.length) }),
-    badge: (_inst, run) => `+${Math.max(0, 50 - run.deck.length)}`,
-    onScore: (c) => ({ zeste: Math.max(0, 50 - c.run.deck.length) }),
+    desc: '**+1 Zeste** par fruit **en dessous de 60** dans le verger. (Actuellement **+{n}**.)',
+    vars: (_inst, run) => ({ n: Math.max(0, 60 - run.deck.length) }),
+    badge: (_inst, run) => `+${Math.max(0, 60 - run.deck.length)}`,
+    onScore: (c) => ({ zeste: Math.max(0, 60 - c.run.deck.length) }),
   },
   {
     id: 'verger_geant', name: 'Forêt primaire', rarity: 'peu_commun', cost: 6, art: 'palm_tree',

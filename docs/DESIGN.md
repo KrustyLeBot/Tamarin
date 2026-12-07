@@ -87,13 +87,13 @@ Rarity: commun (C, 4–5 noix), peu commun (U, 6–7), rare (R, 8–9), légenda
 | escalier | Escalier | more fruits than the previous chain of the branch: ×1,5 Zeste |
 | fil_a_plomb | Fil à plomb | straight line of 4+ fruits: ×2,5 Zeste |
 | liane | Liane | loop (6+ fruits, the last touches the first): ×2,5 Zeste |
-| quatre_coins | Quatre coins | ×1,5 Zeste per corner of the board in the chain |
+| quatre_coins | Quatre coins | chain touching one corner of the board: ×1,5 Zeste; two corners or more: ×3 Zeste |
 | funambule | Funambule | chain entirely on the edges of the board: ×2,5 Zeste |
 | dernier_souffle | Dernier souffle | last Cueillette of the branch: ×3 Zeste |
 | premier_de_cordee | Premier de cordée | the first fruit of the chain counts 2 more times |
 | chercheur_dor | Chercheur d’or | each Doré fruit: +2 noix more and +20 Pulpe |
 | sommelier | Sommelier | Épicé and Givré fruits count one more time |
-| bonsai | Bonsaï | +1 Zeste per fruit the verger has under 50 |
+| bonsai | Bonsaï | +1 Zeste per fruit the verger has under 60 |
 | verger_geant | Forêt primaire | +2 Pulpe per fruit in the verger |
 | botaniste | Botaniste | after each Prédateur, the most picked kind of the expedition gains 1 level |
 | recycleur | Recycleur | each fruit thrown by a Balancer adds +6 Pulpe to the next chain |
@@ -142,7 +142,7 @@ About a third of the totems (every légendaire, most rares, a few peu communs) a
 | fourmis | Fourmis légionnaires | after each Cueillette, 2 fruits rot (cannot be linked) |
 | caiman | Caïman | the bottom row is under water (locked) |
 | harpie | Harpie féroce | one Cueillette less |
-| anaconda | Anaconda | chains of fewer than 5 fruits get a Zeste of 1 |
+| anaconda | Anaconda | chains of fewer than 5 fruits score half (×0,5 Zeste) |
 | paresseux | Paresseux | no Balancer |
 | hurleur | Singe hurleur | each Cueillette, one totem (drawn at random, shown before the move) is silent |
 | chauve_souris | Chauve-souris | fruit mods lose their effects |
