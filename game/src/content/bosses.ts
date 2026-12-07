@@ -112,6 +112,7 @@ export const BOSSES: BossDef[] = [
   {
     id: 'moustique', name: 'Moustiques', art: 'mosquito', minEtage: 3,
     desc: 'Un fruit mûr **resté une journée entière** sans être mangé **pourrit** : il reste, immangeable.',
+    quotaMult: 0.85,
     afterDay: (_run, b) => rot(b),
   },
   {
@@ -123,6 +124,7 @@ export const BOSSES: BossDef[] = [
   {
     id: 'chauve_souris', name: 'Chauve-souris', art: 'bat', minEtage: 2,
     desc: 'Les **mods** des fruits sont **sans effet**.',
+    quotaMult: 0.85,
     noMods: true,
   },
   {

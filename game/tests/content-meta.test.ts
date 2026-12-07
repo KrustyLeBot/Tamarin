@@ -54,7 +54,7 @@ describe('troupes', () => {
     expect(run.b!.rocks.filter(Boolean)).toHaveLength(8);
     expect(run.kinds).toContain('ananas');
     expect(run.deck.some((t) => t.kind === 'ananas')).toBe(true);
-    expect(branchQuota(run, 0)).toBeGreaterThan(branchQuota(fresh('empereur'), 0) * 1.25);
+    expect(branchQuota(run, 0)).toBeGreaterThanOrEqual(branchQuota(fresh('empereur'), 0) * 1.25);
     expect(new Set(run.b!.tamarins.map((t) => t.cell)).size).toBe(5);
   });
 

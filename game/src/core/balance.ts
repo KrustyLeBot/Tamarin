@@ -38,8 +38,8 @@ export function festinLabel(eaters: number): string {
   return 'Grignotage';
 }
 
-const ETAGE_QUOTA = [100, 220, 450, 900, 1700, 3200, 5800, 10000];
-const BRANCH_MULT = [1, 1.2, 1.5];
+const ETAGE_QUOTA = [80, 190, 360, 750, 1450, 2700, 4900, 9000];
+const BRANCH_MULT = [1, 1.2, 1.4];
 
 export function quotaFor(etage: number, branch: number, mult: number): number {
   const base =
