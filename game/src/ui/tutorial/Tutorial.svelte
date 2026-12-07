@@ -1,3 +1,3 @@
 <script lang="ts">
-  let { where }: { where: string } = $props();
+  let { where, ready = true }: { where: string; ready?: boolean } = $props();
 </script>
