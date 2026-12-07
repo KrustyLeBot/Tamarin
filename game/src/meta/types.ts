@@ -19,8 +19,10 @@ export interface RunSummary {
   won: boolean;
   etage: number;
   branch: number;
-  bestChain: number;
-  longestChain: number;
+  bestFeast: number;
+  /** Most eaters in one festin. */
+  mostEaters: number;
+  fruitsEaten: number;
   totalScore: number;
   totems: TotemId[];
   /** Predator or branch that ended the run. */
@@ -32,7 +34,7 @@ export interface DailyEntry {
   won: boolean;
   etage: number;
   branch: number;
-  bestChain: number;
+  bestFeast: number;
 }
 
 export interface Profile {
@@ -45,16 +47,22 @@ export interface Profile {
   stats: {
     runs: number;
     wins: number;
-    bestChain: number;
-    longestChain: number;
+    bestFeast: number;
+    /** Most eaters in one festin. */
+    mostEaters: number;
     highestEtage: number;
-    chains: number;
+    /** Days with at least one fruit eaten. */
+    feasts: number;
+    /** Fruits eaten by the tamarins. */
+    fruitsEaten: number;
     noixEarned: number;
     bossesBeaten: number;
     /** Highest altitude won with each troupe; a missing key means none. */
     troupeWins: Record<TroupeId, number>;
-    /** Fruits chained, per kind. */
+    /** Fruits eaten, per kind. */
     kindCounts: Record<string, number>;
+    /** Tamarins frozen by hunters. */
+    scares: number;
     /** Balancers used. */
     tosses: number;
     /** Objets used. */

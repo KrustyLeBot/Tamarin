@@ -4,7 +4,7 @@ import type { TroupeId } from '../core/types';
 import { loadData, saveData } from '../platform/bridge';
 import type { DailyEntry, Profile } from './types';
 
-export const PROFILE_VERSION = 1;
+export const PROFILE_VERSION = 2;
 
 const KEY = 'profile';
 const CORRUPT_KEY = 'profile-corrupt';
@@ -18,14 +18,16 @@ export function defaultProfile(): Profile {
     stats: {
       runs: 0,
       wins: 0,
-      bestChain: 0,
-      longestChain: 0,
+      bestFeast: 0,
+      mostEaters: 0,
       highestEtage: 0,
-      chains: 0,
+      feasts: 0,
+      fruitsEaten: 0,
       noixEarned: 0,
       bossesBeaten: 0,
       troupeWins: {},
       kindCounts: {},
+      scares: 0,
       tosses: 0,
       itemsUsed: 0,
       totemsBought: 0,
@@ -48,10 +50,46 @@ export function defaultProfile(): Profile {
 
 // ---------------------------------------------------------------- migrations
 
+type Obj = Record<string, unknown>;
+
+const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x);
+
 type Migrations = Record<number, (raw: Record<string, unknown>) => Record<string, unknown>>;
 
-/** `MIGRATIONS[n]` upgrades a version-n profile to n + 1. Version 1 is the first: nothing to run yet. */
-const MIGRATIONS: Migrations = {};
+/**
+ * `MIGRATIONS[n]` upgrades a version-n profile to n + 1.
+ * 1 → 2: the chain-on-a-grid core became the festin core. Progress (runs, wins, achievements, collection,
+ * settings, daily calendar, troupe and altitude wins) stays; records and counters that only meant something
+ * for chains start again from zero.
+ */
+const MIGRATIONS: Migrations = {
+  1: (raw) => {
+    const stats = isObj(raw.stats) ? { ...raw.stats } : {};
+    for (const key of ['bestChain', 'longestChain', 'chains']) delete stats[key];
+    stats.bestFeast = 0;
+    stats.mostEaters = 0;
+    stats.feasts = 0;
+    stats.fruitsEaten = 0;
+    stats.kindCounts = {};
+    const history = Array.isArray(raw.history)
+      ? raw.history.filter(isObj).map((h) => {
+          const { bestChain: _b, longestChain: _l, ...rest } = h;
+          return { ...rest, bestFeast: 0, mostEaters: 0, fruitsEaten: 0 };
+        })
+      : [];
+    const daily = isObj(raw.daily) ? { ...raw.daily } : {};
+    if (isObj(daily.history)) {
+      daily.history = Object.fromEntries(
+        Object.entries(daily.history).map(([key, e]) => {
+          if (!isObj(e)) return [key, e];
+          const { bestChain: _b, ...rest } = e;
+          return [key, { ...rest, bestFeast: 0 }];
+        }),
+      );
+    }
+    return { ...raw, stats, history, daily };
+  },
+};
 
 /** Runs the steps from the file's version up to `target` (parameters exist so tests can exercise the scaffold). */
 export function migrateProfile(raw: Record<string, unknown>, steps: Migrations = MIGRATIONS, target = PROFILE_VERSION): Record<string, unknown> {
@@ -65,10 +103,6 @@ export function migrateProfile(raw: Record<string, unknown>, steps: Migrations =
 }
 
 // ---------------------------------------------------------------- merging
-
-type Obj = Record<string, unknown>;
-
-const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x);
 
 /** Defaults fill what is missing or of the wrong type; keys the defaults do not know are kept as they are. */
 function merge<T>(def: T, raw: unknown): T {
@@ -92,7 +126,7 @@ function numberRecord(rec: Record<string, unknown>): Record<string, number> {
 }
 
 function validDailyEntry(e: unknown): e is DailyEntry {
-  return isObj(e) && typeof e.won === 'boolean' && typeof e.etage === 'number' && typeof e.branch === 'number' && typeof e.bestChain === 'number';
+  return isObj(e) && typeof e.won === 'boolean' && typeof e.etage === 'number' && typeof e.branch === 'number' && typeof e.bestFeast === 'number';
 }
 
 /** Drops the entries that would break the code reading them; everything else stays. */

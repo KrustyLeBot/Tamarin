@@ -22,7 +22,7 @@
   let fx: Fx;
 
   /** A stat beats every earlier run of the history (the profile already counts this one first). */
-  function record(key: 'bestChain' | 'longestChain', value: number): boolean {
+  function record(key: 'bestFeast' | 'mostEaters', value: number): boolean {
     const hist = ext.profile?.history;
     if (!hist || hist.length < 2 || value <= 0) return false;
     return value > Math.max(...hist.slice(1).map((h) => h[key]));
@@ -31,9 +31,10 @@
   const stats = $derived<{ k: string; v: string; rec: boolean }[]>([
     { k: 'Étage atteint', v: `${etage}`, rec: false },
     { k: 'Branches franchies', v: `${run.stats.branchesWon}`, rec: false },
-    { k: 'Meilleure chaîne', v: fmt(run.stats.bestChain), rec: record('bestChain', run.stats.bestChain) },
-    { k: 'Plus longue chaîne', v: `${run.stats.longestChain} fruits`, rec: record('longestChain', run.stats.longestChain) },
-    { k: 'Chaînes jouées', v: `${run.stats.chains}`, rec: false },
+    { k: 'Meilleur festin', v: `${fmt(run.stats.bestFeast)} nectar`, rec: record('bestFeast', run.stats.bestFeast) },
+    { k: 'Plus grand festin', v: `${run.stats.mostEaters} mangeur${run.stats.mostEaters > 1 ? 's' : ''}`, rec: record('mostEaters', run.stats.mostEaters) },
+    { k: 'Fruits mangés', v: fmt(run.stats.fruitsEaten), rec: false },
+    { k: 'Festins', v: `${run.stats.feasts}`, rec: false },
     { k: 'Balancers utilisés', v: `${run.stats.tosses}`, rec: false },
     { k: 'Noix récoltées', v: fmt(run.stats.noixEarned), rec: false },
     { k: 'Nectar total', v: fmt(run.stats.totalScore), rec: false },
@@ -67,7 +68,7 @@
     <p class="sub"><b>{killer.name}</b> a eu raison de la troupe.</p>
     <p class="miss">Il manquait <b class="num">{fmt(missing)}</b> nectar</p>
   {:else}
-    <p class="sub">Plus de Cueillettes avant le quota.</p>
+    <p class="sub">Plus de jours avant le quota.</p>
     <p class="miss">Il manquait <b class="num">{fmt(missing)}</b> nectar</p>
   {/if}
 

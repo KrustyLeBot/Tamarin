@@ -5,13 +5,13 @@
   import { audio } from '../../audio';
   import { reducedMotion } from '../feedback';
 
-  type Finger = { kind: 'path'; cells: number[]; cols: number; rows: number } | { kind: 'tap' } | null;
+  import type { Finger } from './script';
   interface Rect { x: number; y: number; w: number; h: number }
 
   let { targets, text, place = 'auto', button, finger = null, cycle = false, dim = 0.7, onnext, onskip }: {
     targets: string[];
     text: string;
-    place?: 'auto' | 'top' | 'bottom' | 'middle';
+    place?: 'auto' | 'top' | 'below' | 'bottom' | 'middle';
     button?: string;
     finger?: Finger;
     cycle?: boolean;
@@ -96,8 +96,9 @@
       const u = union();
       return u ? [{ x: u.x + u.w / 2, y: u.y + u.h / 2 }] : [];
     }
-    if (!board) return [];
-    return finger.cells.map((c) => ({ x: board!.x + ((c % finger.cols) + 0.5) * (board!.w / finger.cols), y: board!.y + (Math.floor(c / finger.cols) + 0.5) * (board!.h / finger.rows) }));
+    void board;
+    void holes;
+    return finger.points();
   };
   const fingerShown = $derived(points().length > 0 && !touching && !modal);
 
@@ -121,6 +122,7 @@
         { duration: 1700, iterations: Infinity, easing: 'ease-in-out' },
       );
     } else {
+      // Taps: it presses at each point in turn, then lifts off.
       const n = pts.length;
       const travel = 0.5;
       const frames: Keyframe[] = [
@@ -155,7 +157,7 @@
       {/each}
     </svg>
 
-    {#if fingerShown && finger?.kind === 'path'}
+    {#if fingerShown && finger?.kind === 'taps'}
       {#each points() as p, i (i)}<span class="spot" style="left:{p.x}px;top:{p.y}px;--d:{i * 0.28}s"></span>{/each}
     {/if}
     <div class="finger" class:off={!fingerShown} bind:this={fingerEl} aria-hidden="true">
@@ -168,7 +170,7 @@
 
     {#key text}
       <div class="wrap {pos()}">
-        <img class="mascot" src="{import.meta.env.BASE_URL}art/troupe_empereur.svg" alt="" width="64" height="64" draggable="false" />
+        <img class="mascot" src="{import.meta.env.BASE_URL}art/troupe_empereur.svg" alt="" width="52" height="52" draggable="false" />
         <div class="bubble">
           <p>{text}</p>
           <div class="acts">
@@ -193,14 +195,15 @@
   .finger.off { visibility: hidden; }
   .wrap { position: absolute; left: 10px; right: 10px; display: flex; align-items: flex-end; gap: 6px; animation: pop 0.4s var(--ease-back); }
   .wrap.top { top: calc(var(--safe-top) + 62px); }
+  .wrap.below { top: calc(var(--safe-top) + 158px); }
   .wrap.bottom { bottom: calc(var(--safe-bottom) + 18px); }
   .wrap.middle { top: 50%; transform: translateY(-50%); }
   @keyframes pop { from { opacity: 0; translate: 0 14px; scale: 0.92; } }
   .mascot { flex: none; filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.5)); animation: bob 1.6s ease-in-out infinite alternate; }
   @keyframes bob { to { transform: translateY(-5px) rotate(3deg); } }
-  .bubble { position: relative; flex: 1; padding: 11px 14px 10px; border-radius: 20px 20px 20px 6px; background: #fff4d6; color: #2a1c08; box-shadow: 0 5px 0 rgba(0, 0, 0, 0.3), 0 14px 26px rgba(0, 0, 0, 0.4); }
-  p { margin: 0; font-weight: 700; font-size: 16.5px; line-height: 1.22; }
-  .acts { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+  .bubble { position: relative; flex: 1; padding: 9px 13px 8px; border-radius: 20px 20px 20px 6px; background: #fff4d6; color: #2a1c08; box-shadow: 0 5px 0 rgba(0, 0, 0, 0.3), 0 14px 26px rgba(0, 0, 0, 0.4); }
+  p { margin: 0; font-weight: 700; font-size: 15.5px; line-height: 1.2; }
+  .acts { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
   button { pointer-events: auto; }
   .ok { min-height: 40px; padding: 0 18px; border-radius: 14px; background: linear-gradient(180deg, #ffe08a, var(--gold)); color: #3a2600; font-family: var(--font-display); font-size: 17px; box-shadow: 0 4px 0 var(--gold-deep); }
   .ok:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--gold-deep); }

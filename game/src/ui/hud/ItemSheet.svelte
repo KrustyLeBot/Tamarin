@@ -8,11 +8,11 @@
   import TotemCard from '../components/TotemCard.svelte';
   import { FAMILY, levelUps } from '../shop/info';
 
-  let { run, index, onclose, ontiles, canUseHere = true, onused, onbeforesell }: {
+  let { run, index, onclose, onpick, canUseHere = true, onused, onbeforesell }: {
     run: RunState;
     index: number;
     onclose: () => void;
-    ontiles: (index: number, max: number) => void;
+    onpick: (index: number, target: 'hand' | 'cells', max: number) => void;
     canUseHere?: boolean;
     /** Called after a successful use, with the kinds that gained a level. */
     onused?: (levels: { kind: string; level: number }[]) => void;
@@ -38,11 +38,10 @@
     if (def.target === 'none') use();
     else if (def.target === 'kind') stage = 'kind';
     else if (def.target === 'totem') stage = 'totem';
-    else {
+    else if (def.target === 'hand' || def.target === 'cells') {
       const i = index;
-      const max = def.maxTiles ?? 1;
       onclose();
-      ontiles(i, max);
+      onpick(i, def.target, def.maxTargets ?? 1);
     }
   }
 </script>

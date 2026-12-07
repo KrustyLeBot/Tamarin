@@ -6,12 +6,12 @@
   let { onclose }: { onclose: () => void } = $props();
 
   const CARDS = [
-    { art: 'banana', title: 'Relie les fruits', text: 'Glisse le doigt sur au moins 3 fruits identiques voisins. Les diagonales comptent.' },
-    { art: 'strawberry', title: 'Pulpe × Zeste', text: 'Chaque fruit donne de la Pulpe, les bonus de la Zeste. Leur produit est ton nectar.' },
-    { art: 'grapes', title: 'Atteins le quota', text: 'Remplis la jauge de nectar avant d’épuiser tes Cueillettes. La troisième branche de chaque étage est gardée par un Prédateur.' },
-    { art: 'leaf_fluttering_in_wind', title: 'Balancer', text: 'Jette quelques fruits gênants pour refaire ta grille, sans dépenser de Cueillette.' },
-    { art: 'chestnut', title: 'Noix et intérêts', text: 'Chaque victoire rapporte des noix, avec des intérêts sur ton épargne. Dépense-les à la boutique.' },
-    { art: 'crown', title: 'Totems et Prédateurs', text: 'Les totems changent tes règles ; chaque Prédateur en impose une. Lis-la avant de jouer.' },
+    { art: 'banana', title: 'Nourris la troupe', text: 'Chaque jour, pose un fruit de ta main sur la clairière : touche le fruit, puis une case, puis la même case pour confirmer. Tu peux aussi te reposer.' },
+    { art: 'monkey_face', title: 'Les tamarins ont faim', text: 'Chacun, dans l’ordre des numéros, court vers le fruit mûr le plus proche, à deux cases au plus. Les flèches montrent leur choix du soir.' },
+    { art: 'strawberry', title: 'Les fruits mûrissent', text: 'Une banane est mûre aussitôt, une fraise dans 1 jour, un kiwi dans 3. Les fruits lents donnent plus de Pulpe. Un fruit pas mûr n’attire personne.' },
+    { art: 'fork_and_knife_with_plate', title: 'Festin et nectar', text: 'Les fruits mangés le même jour forment un festin : Pulpe × Zeste = nectar. Plus de mangeurs, plus de Zeste. Vise le Grand festin !' },
+    { art: 'hourglass_not_done', title: 'Jours et quota', text: 'Atteins le quota de nectar avant la fin des jours. Balancer jette ta main pour en piocher une autre, sans coûter un jour.' },
+    { art: 'crown', title: 'Noix, totems et Prédateurs', text: 'Les noix s’échangent contre des totems qui changent tes règles. La troisième branche est gardée : un Prédateur peut geler tes tamarins, lis sa règle.' },
   ];
 </script>
 

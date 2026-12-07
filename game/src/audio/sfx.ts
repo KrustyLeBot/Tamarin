@@ -159,5 +159,29 @@ export function playSfx(S: Synth, dest: AudioNode, name: Sfx, o: SfxOptions, t: 
     case 'click':
       wood(0, 1250, 0.035, 0.4, { click: 0.5 });
       break;
+    case 'place':
+      th(0, 190, 80, 0.12, 0.5);
+      nz(0, { dur: 0.03, type: 'lowpass', f0: 900, atk: 0.003, vel: 0.22 });
+      break;
+    case 'hop':
+      kal(0, 4 + 2 * Math.min(3, Math.max(0, Math.floor(o.step ?? 0))), 0.16, 0.38, { glide: 1.12 });
+      break;
+    case 'crunch':
+      nz(0, { dur: 0.05, type: 'bandpass', f0: 2400, q: 2, atk: 0.002, vel: 0.5 });
+      nz(0.05, { dur: 0.04, type: 'bandpass', f0: 1700, q: 2, atk: 0.002, vel: 0.4 });
+      wood(0, 520, 0.07, 0.5, { click: 0.9 });
+      break;
+    case 'ice':
+      kal(0, 15, 0.5, 0.4, { partial: 0.6 });
+      kal(0.05, 12, 0.5, 0.35, { partial: 0.6 });
+      shake(0, 0.35, 0.18);
+      break;
+    case 'prowl':
+      th(0, 90, 55, 0.2, 0.4);
+      nz(0.02, { dur: 0.12, type: 'lowpass', f0: 380, f1: 200, q: 0.8, atk: 0.04, vel: 0.2 });
+      break;
+    case 'ripen':
+      [2, 4, 6].forEach((i, j) => mar(j * 0.06, i, 0.3, 0.38, { partial: 0.4 }));
+      break;
   }
 }

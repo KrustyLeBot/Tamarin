@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { audio } from '../../audio';
-  import { LEVEL_TILE_PULPE, LEVEL_ZESTE, kindDef } from '../../core';
+  import { LEVEL_PULPE, kindDef } from '../../core';
   import { reducedMotion } from '../feedback';
   import Art from './Art.svelte';
 
@@ -36,7 +36,7 @@
   <Art name={def.art} size={48} />
   <div class="txt">
     <b>{title}</b>
-    <span>+{LEVEL_TILE_PULPE} Pulpe par fruit · +{LEVEL_ZESTE} Zeste</span>
+    <span>+{LEVEL_PULPE} Pulpe par fruit</span>
   </div>
   <span class="up">▲</span>
 </div>

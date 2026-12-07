@@ -236,7 +236,7 @@
   <OfferSheet {run} offer={detail} onbuy={buy} onclose={() => (detailUid = null)} />
 {/if}
 {#if slot !== null}<TotemSheet {run} {slot} onclose={() => (slot = null)} onbeforesell={sellTotemFx} />{/if}
-{#if itemIdx !== null}<ItemSheet {run} index={itemIdx} onclose={() => (itemIdx = null)} ontiles={() => {}} onused={banner} onbeforesell={sellItemFx} />{/if}
+{#if itemIdx !== null}<ItemSheet {run} index={itemIdx} onclose={() => (itemIdx = null)} onpick={() => {}} onused={banner} onbeforesell={sellItemFx} />{/if}
 {#if verger}<VergerSheet {run} onclose={() => (verger = false)} />{/if}
 {#if banners.length}
   {#key banners[0]}<LevelUpBanner kind={banners[0].kind} level={banners[0].level} onend={() => (banners = banners.slice(1))} />{/key}

@@ -138,7 +138,7 @@
 
 {#if slot !== null}<TotemSheet {run} {slot} onclose={() => (slot = null)} />{/if}
 {#if itemIdx !== null}
-  <ItemSheet {run} index={itemIdx} onclose={() => (itemIdx = null)} ontiles={() => {}} onused={(l) => (banners = [...banners, ...l])} />
+  <ItemSheet {run} index={itemIdx} onclose={() => (itemIdx = null)} onpick={() => {}} onused={(l) => (banners = [...banners, ...l])} />
 {/if}
 {#if banners.length}
   {#key banners[0]}<LevelUpBanner kind={banners[0].kind} level={banners[0].level} onend={() => (banners = banners.slice(1))} />{/key}

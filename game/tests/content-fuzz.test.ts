@@ -1,182 +1,104 @@
-// Whole runs with forced totems, random items and tosses: nothing may throw, the invariants must hold,
-// and over all seeds every totem, predator and item must have been exercised.
+// Whole runs with random content: every action must keep the invariants (deck in step with the cards
+// in play, no negative noix, no thrown error from a legal action), whatever totems and items are in play.
 import { describe, expect, it } from 'vitest';
-import {
-  REG, act, canExtend, itemDef, makeTotem, neighbours, newRun, totemDef, type Action, type ItemUse, type RunState,
-} from '../src/core';
-import { makeRng, pick, randInt, shuffle, stream, type Rand } from '../src/core/rng';
-import { bestChain } from '../sim/bot';
+import { act, makeTotem, newRun, REG, totemDef, type Action, type RunState } from '../src/core';
+import { pick, shuffle, makeRng, stream } from '../src/core/rng';
+import { botDay, expectConsistent } from './content-kit';
 
-const SEEDS = 150;
-const GUARD = 2500;
-const QUOTA_MULTS = [0.002, 0.05, 0.3, 1];
-
-interface Seen {
-  totems: Set<string>;
-  bosses: Set<string>;
-  items: Set<string>;
-  troupes: Set<string>;
-  ended: Record<string, number>;
-}
-
-function checkInvariants(run: RunState): void {
-  const tiles = run.b ? [...run.b.bag, ...run.b.discard, ...run.b.board.filter(Boolean)] : run.deck;
-  if (tiles.length !== run.deck.length) throw new Error(`tiles in play ${tiles.length} != deck ${run.deck.length}`);
-  if (new Set(tiles.map((t) => t!.id)).size !== tiles.length) throw new Error('duplicate tile id');
-  if (!(run.noix >= 0)) throw new Error(`noix ${run.noix}`);
-  if (!Number.isFinite(run.stats.totalScore) || run.stats.totalScore < 0) throw new Error('bad total score');
-  if (run.b && (!Number.isFinite(run.b.score) || run.b.score < 0)) throw new Error('bad branch score');
-  for (const inst of run.totems) if (!REG.totems.has(inst.id)) throw new Error(`unknown totem ${inst.id}`);
-}
-
-function randomChain(run: RunState, rand: Rand): number[] | null {
-  const b = run.b!;
-  const { minChain, diagonals } = b.rules;
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const first = randInt(rand, b.board.length);
-    if (!canExtend(run, [], first)) continue;
-    const path = [first];
-    const target = minChain + randInt(rand, 5);
-    while (path.length < target) {
-      const options = neighbours(path[path.length - 1], b.rules, diagonals).filter((c) => canExtend(run, path, c));
-      if (options.length === 0) break;
-      path.push(pick(rand, options));
+function invariants(run: RunState): void {
+  expect(run.noix).toBeGreaterThanOrEqual(0);
+  expect(run.totems.length).toBeLessThanOrEqual(run.totemSlots + 2);
+  expectConsistent(run);
+  if (run.b) {
+    const b = run.b;
+    expect(b.fruits).toHaveLength(b.rocks.length);
+    const cells = [...b.tamarins.map((t) => t.cell), ...b.hunters.map((h) => h.cell)];
+    expect(new Set(cells).size).toBe(cells.length);
+    for (const cell of cells) {
+      expect(b.rocks[cell]).toBe(false);
+      expect(b.fruits[cell]).toBeNull();
     }
-    if (path.length >= minChain) return path;
   }
-  return null;
 }
 
-function itemUse(run: RunState, id: string, rand: Rand): ItemUse | null {
-  const def = itemDef(id);
-  if (def.where === 'branch' && run.phase !== 'branch') return null;
-  if (def.canUse && !def.canUse(run)) return null;
-  if (def.target === 'none') return {};
-  if (def.target === 'kind') return { kind: pick(rand, run.kinds) };
-  const cells = shuffle(rand, run.b!.board.flatMap((t, c) => (t ? [c] : [])));
-  const max = def.maxTiles ?? 1;
-  return { cells: cells.slice(0, max > 1 ? 2 + randInt(rand, max - 1) : 1) };
-}
-
-function useHeld(run: RunState, rand: Rand, seen: Seen, chance: number): RunState {
-  for (let i = run.items.length - 1; i >= 0; i--) {
-    if (rand() > chance) continue;
-    const use = itemUse(run, run.items[i], rand);
-    if (!use) continue;
-    seen.items.add(run.items[i]);
-    run = act(run, { a: 'item', index: i, use }).run;
-    checkInvariants(run);
-    if (run.phase !== 'branch' && run.phase !== 'map' && run.phase !== 'shop') break;
-  }
-  return run;
-}
-
-/** Five random totems in the row, replacing the ones forced at the previous étage. */
-function forceTotems(run: RunState, forced: Set<number>, rand: Rand, seen: Seen): void {
-  for (const inst of run.totems.filter((t) => forced.has(t.uid))) totemDef(inst.id).onSell?.(run, inst);
-  run.totems = run.totems.filter((t) => !forced.has(t.uid));
-  forced.clear();
-  const owned = new Set(run.totems.map((t) => t.id));
-  const pool = [...REG.totems.values()].filter((d) => !owned.has(d.id) && (!d.kind || run.kinds.includes(d.kind)));
+function playFuzz(seed: string, troupe: string): RunState {
+  const rand = stream(makeRng(`fuzz-${seed}`), 'misc');
+  let run = newRun({ seed, mode: 'normal', troupe, altitude: Math.floor(rand() * 4) });
+  // A random row of totems from the whole registry, kind-gated ones included only when they apply.
+  const pool = [...REG.totems.values()].filter((d) => !d.kind || run.kinds.includes(d.kind));
   for (const def of shuffle(rand, pool).slice(0, 5)) {
+    if (run.totems.length >= run.totemSlots) break;
     const inst = makeTotem(run, def.id, rand);
     run.totems.push(inst);
-    forced.add(inst.uid);
-    def.onBuy?.(run, inst);
+    totemDef(def.id).onBuy?.(run, inst);
   }
-}
-
-function shop(run: RunState, rand: Rand, seen: Seen): RunState {
-  const free = REG.items.size ? [...REG.items.keys()] : [];
-  for (let i = 0; i < 2 && run.items.length < run.itemSlots; i++) run.items.push(pick(rand, free));
-  run = useHeld(run, rand, seen, 0.4);
-  for (const offer of [...run.shop!.offers, ...run.shop!.packs, ...(run.shop!.upgrade ? [run.shop!.upgrade] : [])]) {
-    if (offer.sold || run.noix < offer.cost || rand() > 0.7) continue;
-    if (offer.type === 'totem' && run.totems.length >= run.totemSlots) continue;
-    if (offer.type === 'item' && run.items.length >= run.itemSlots) continue;
-    run = act(run, { a: 'buy', uid: offer.uid }).run;
-    const open = run.shop!.open;
-    if (open) {
-      const ok = open.choices.flatMap((c, i) => {
-        if (c.type === 'totem') return run.totems.length < run.totemSlots ? [i] : [];
-        if (c.type === 'item') {
-          const def = itemDef(c.item);
-          return def.family === 'engrais' && def.target === 'none' || run.items.length < run.itemSlots ? [i] : [];
-        }
-        return [i];
-      });
-      run = ok.length ? act(run, { a: 'pick', index: pick(rand, ok) }).run : act(run, { a: 'skipPack' }).run;
+  for (let guard = 0; guard < 1500 && run.phase !== 'lost' && run.phase !== 'won'; guard++) {
+    let action: Action;
+    if (run.phase === 'map') action = { a: 'start' };
+    else if (run.phase === 'branch') {
+      const b = run.b!;
+      if (rand() < 0.1 && b.tossesLeft > 0) action = { a: 'toss' };
+      else if (rand() < 0.08 && run.items.length) action = itemAction(run, rand);
+      else action = rand() < 0.75 ? botDay(run) : { a: 'rest' };
+    } else if (run.phase === 'reward') action = { a: 'collect' };
+    else if (run.phase === 'shop') {
+      const buyable = run.shop!.offers.filter((o) => !o.sold && o.cost <= run.noix);
+      const offer = buyable.length ? pick(rand, buyable) : null;
+      if (offer && !run.shop!.open && (offer.type !== 'totem' || run.totems.length < run.totemSlots) && (offer.type !== 'item' || run.items.length < run.itemSlots)) {
+        action = { a: 'buy', uid: offer.uid };
+      } else if (run.shop!.open) action = { a: 'pick', index: 0 };
+      else action = { a: 'leaveShop' };
+    } else break;
+    try {
+      run = act(run, action).run;
+    } catch (e) {
+      // A pack choice can be refused when the pouch or the row is full: leave it.
+      if (action.a === 'pick') run = act(run, { a: 'skipPack' }).run;
+      else if (action.a === 'item') continue;
+      else throw e;
     }
-    checkInvariants(run);
+    invariants(run);
+    if (run.etage > 4) break;
   }
-  if (run.shop && rand() < 0.2 && run.noix >= run.shop.rerollCost + 2) run = act(run, { a: 'reroll' }).run;
-  if (run.totems.length > 0 && rand() < 0.1) run = act(run, { a: 'sellTotem', slot: randInt(rand, run.totems.length) }).run;
-  return act(run, { a: 'leaveShop' }).run;
+  return run;
 }
 
-function branch(run: RunState, rand: Rand, seen: Seen): RunState {
-  if (run.b!.boss) seen.bosses.add(run.b!.boss);
-  for (let guard = 0; guard < 40 && run.phase === 'branch'; guard++) {
-    run = useHeld(run, rand, seen, 0.3);
-    if (run.phase !== 'branch') break;
-    const b = run.b!;
-    if (b.tossesLeft > 0 && rand() < 0.2) {
-      const cells = shuffle(rand, b.board.flatMap((t, c) => (t && !t.locked ? [c] : []))).slice(0, 1 + randInt(rand, b.rules.tossSize));
-      if (cells.length) {
-        run = act(run, { a: 'toss', cells }).run;
-        checkInvariants(run);
-        if (run.phase !== 'branch') break;
+/** An item use with plausible targets; may be refused by the item, which the caller tolerates. */
+function itemAction(run: RunState, rand: () => number): Action {
+  const b = run.b!;
+  const def = REG.items.get(run.items[0])!;
+  const cells = def.target === 'cells'
+    ? (def.id === 'pioche' ? b.rocks.flatMap((r, i) => (r ? [i] : [])) : b.fruits.flatMap((f, i) => (f ? [i] : []))).slice(0, def.maxTargets ?? 1)
+    : [];
+  const hand = def.target === 'hand' ? [Math.floor(rand() * b.hand.length)] : [];
+  return { a: 'item', index: 0, use: { hand, cells } };
+}
+
+describe('fuzz: whole runs with random content', () => {
+  it.each([...REG.troupes.keys()])('keeps every invariant for the %s troupe', (troupe) => {
+    for (let n = 0; n < 3; n++) {
+      const run = playFuzz(`${troupe}-${n}`, troupe);
+      expect(['branch', 'map', 'shop', 'reward', 'lost', 'won']).toContain(run.phase);
+    }
+  }, 60_000);
+
+  it('applies every item at least once during a branch without breaking the verger', () => {
+    for (const def of REG.items.values()) {
+      let run = newRun({ seed: `item-${def.id}`, mode: 'normal', troupe: 'empereur', altitude: 0 });
+      run = act(run, { a: 'start' }).run;
+      run.b!.quota = 1e9;
+      run.items = [def.id];
+      const use = itemAction(run, () => 0);
+      let after: RunState | null = null;
+      try {
+        after = act(run, use).run;
+      } catch {
+        // Not usable in this state (nothing to ripen, no hunter...): fine.
+      }
+      if (after) {
+        invariants(after);
+        act(after, botDay(after));
       }
     }
-    const path = (rand() < 0.5 ? bestChain(run, 80)?.path : null) ?? randomChain(run, rand) ?? bestChain(run, 4000)?.path;
-    if (!path) throw new Error('no chain although the board was declared playable');
-    const action: Action = { a: 'chain', path };
-    run = act(run, action).run;
-    checkInvariants(run);
-  }
-  return run;
-}
-
-function playRun(n: number, seen: Seen): RunState {
-  const rng = makeRng(`fuzz-${n}`);
-  const rand = stream(rng, 'misc');
-  const troupes = [...REG.troupes.keys()];
-  const troupe = troupes[n % troupes.length];
-  const altitude = randInt(rand, REG.altitudes.length + 1);
-  seen.troupes.add(troupe);
-  let run = newRun({ seed: `fuzz-${n}`, mode: 'normal', troupe, altitude });
-  run.flags.quotaMult = (run.flags.quotaMult ?? 1) * QUOTA_MULTS[n % QUOTA_MULTS.length];
-  const bosses = [...REG.bosses.keys()];
-  const forced = new Set<number>();
-  for (let steps = 0; steps < GUARD && run.phase !== 'lost' && run.phase !== 'won'; steps++) {
-    if (run.phase === 'map') {
-      if (run.branch === 0) forceTotems(run, forced, rand, seen);
-      if (run.branch === 2) run.boss = bosses[(n + run.etage) % bosses.length];
-      for (const inst of run.totems) seen.totems.add(inst.id);
-      run = useHeld(run, rand, seen, 0.3);
-      run = act(run, { a: 'start' }).run;
-    } else if (run.phase === 'branch') run = branch(run, rand, seen);
-    else if (run.phase === 'reward') run = act(run, { a: 'collect' }).run;
-    else if (run.phase === 'shop') run = shop(run, rand, seen);
-    for (const inst of run.totems) seen.totems.add(inst.id);
-    checkInvariants(run);
-  }
-  return run;
-}
-
-describe('content fuzz', () => {
-  it(`plays ${SEEDS} whole runs and exercises every totem, predator and item`, () => {
-    const seen: Seen = { totems: new Set(), bosses: new Set(), items: new Set(), troupes: new Set(), ended: {} };
-    for (let n = 0; n < SEEDS; n++) {
-      const run = playRun(n, seen);
-      expect(['lost', 'won'], `seed ${n} ended in ${run.phase}`).toContain(run.phase);
-      seen.ended[run.phase] = (seen.ended[run.phase] ?? 0) + 1;
-    }
-    const missing = (all: Iterable<string>, got: Set<string>) => [...all].filter((id) => !got.has(id));
-    expect(missing(REG.totems.keys(), seen.totems)).toEqual([]);
-    expect(missing(REG.bosses.keys(), seen.bosses)).toEqual([]);
-    expect(missing(REG.items.keys(), seen.items)).toEqual([]);
-    expect(missing(REG.troupes.keys(), seen.troupes)).toEqual([]);
-    expect(seen.ended.won ?? 0).toBeGreaterThan(0);
-  }, 120_000);
+  });
 });

@@ -77,7 +77,7 @@
     {:else}
       <div class="done">
         <b>Fait ✓</b>
-        <span>{st.entry?.won ? 'Ascension réussie' : `Étage ${st.entry?.etage}`} · meilleure chaîne {st.entry?.bestChain.toLocaleString('fr-FR') ?? 0}</span>
+        <span>{st.entry?.won ? 'Ascension réussie' : `Étage ${st.entry?.etage}`} · meilleur festin {st.entry?.bestFeast.toLocaleString('fr-FR') ?? 0}</span>
       </div>
       <Button size="l" full disabled>Revenez demain</Button>
     {/if}

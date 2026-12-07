@@ -1,7 +1,7 @@
 // The run in progress, saved after every action. A save that cannot be trusted is set aside, never replayed.
 import { SAVE_VERSION } from '../core/balance';
 import { REG } from '../core/registry';
-import type { Tile, RunState } from '../core/types';
+import type { Placed, RunState, Tile } from '../core/types';
 import { loadData, saveData } from '../platform/bridge';
 
 const KEY = 'run';
@@ -16,6 +16,7 @@ export function saveRun(run: RunState | null): void {
 export function runMatchesContent(run: RunState): boolean {
   try {
     const tileOk = (t: Tile | null): boolean => t === null || (REG.kinds.has(t.kind) && (!t.mod || REG.mods.has(t.mod)));
+    const fruitOk = (f: Placed | null): boolean => f === null || tileOk(f.tile);
     const b = run.b;
     const shop = run.shop;
     const offers = shop ? [...shop.offers, ...shop.packs, ...(shop.upgrade ? [shop.upgrade] : [])] : [];
@@ -33,8 +34,9 @@ export function runMatchesContent(run: RunState): boolean {
       run.upgrades.every((id) => REG.upgrades.has(id)) &&
       (!b ||
         ((b.boss === null || REG.bosses.has(b.boss)) &&
-          b.kindsPlayed.every((k) => REG.kinds.has(k)) &&
-          b.board.every(tileOk) &&
+          b.fruits.length === b.rocks.length &&
+          b.fruits.every(fruitOk) &&
+          b.hand.every(tileOk) &&
           b.bag.every(tileOk) &&
           b.discard.every(tileOk))) &&
       offers.every((o) =>

@@ -1,16 +1,22 @@
-import type { AltitudeDef, PackDef, RunState, TroupeDef, UpgradeDef } from '../core/types';
+import { INTEREST_CAP } from '../core/balance';
 import { REG } from '../core/registry';
-import { pick, randInt, shuffle } from '../core/rng';
+import { pick, shuffle } from '../core/rng';
 import { makeTotem } from '../core/shop';
+import type { AltitudeDef, PackDef, RunState, TroupeDef, UpgradeDef } from '../core/types';
 import { KINDS } from './kinds';
 
 export const UPGRADES: UpgradeDef[] = [
-  { id: 'hamac', name: 'Hamac', art: 'bed', cost: 10, desc: '**+1 Cueillette** par branche.', apply: (run) => { run.base.moves += 1; } },
+  { id: 'hamac', name: 'Hamac', art: 'bed', cost: 12, desc: '**+1 jour** par branche.', apply: (run) => { run.base.days += 1; } },
   {
-    id: 'hamac_double', name: 'Hamac double', art: 'couch_and_lamp', cost: 16, requires: 'hamac',
-    desc: '**+1 Cueillette** de plus par branche.', apply: (run) => { run.base.moves += 1; },
+    id: 'hamac_double', name: 'Hamac double', art: 'couch_and_lamp', cost: 18, requires: 'hamac',
+    desc: '**+1 jour** de plus par branche.', apply: (run) => { run.base.days += 1; },
   },
   { id: 'catapulte', name: 'Catapulte', art: 'bow_and_arrow', cost: 8, desc: '**+1 Balancer** par branche.', apply: (run) => { run.base.tosses += 1; } },
+  { id: 'grand_panier', name: 'Grand panier', art: 'bucket', cost: 10, desc: '**+1 fruit** en main.', apply: (run) => { run.base.hand += 1; } },
+  {
+    id: 'perchoir', name: 'Perchoir', art: 'palm_tree', cost: 10, unlock: 'etage_3',
+    desc: 'Les tamarins voient **1 case plus loin** (3 cases).', apply: (run) => { run.base.sight += 1; },
+  },
   { id: 'autel', name: 'Autel', art: 'moai', cost: 14, desc: '**+1 emplacement** de totem.', apply: (run) => { run.totemSlots += 1; } },
   {
     id: 'grand_autel', name: 'Grand autel', art: 'classical_building', cost: 20, requires: 'autel',
@@ -19,10 +25,9 @@ export const UPGRADES: UpgradeDef[] = [
   { id: 'besace', name: 'Grande besace', art: 'backpack', cost: 6, desc: '**+1 emplacement** d’objet.', apply: (run) => { run.itemSlots += 1; } },
   { id: 'etal', name: 'Étal élargi', art: 'shopping_cart', cost: 8, desc: 'La boutique propose **1 article de plus**.', apply: (run) => { run.eco.shopSlots += 1; } },
   {
-    id: 'grand_panier', name: 'Grand panier', art: 'bucket', cost: 6,
-    desc: 'Un Balancer jette jusqu’à **7 fruits**.', apply: (run) => { run.base.tossSize = Math.max(run.base.tossSize, 7); },
+    id: 'coffre_fort', name: 'Coffre-fort', art: 'locked', cost: 8,
+    desc: `Plafond des intérêts **+5** (${INTEREST_CAP} au départ).`, apply: (run) => { run.eco.interestCap += 5; },
   },
-  { id: 'coffre_fort', name: 'Coffre-fort', art: 'locked', cost: 8, desc: 'Plafond des intérêts **+5** (10 au départ).', apply: (run) => { run.eco.interestCap += 5; } },
   {
     id: 'bon_reduction', name: 'Bon de réduction', art: 'ticket', cost: 10, desc: 'Tout coûte **1 noix de moins**.',
     apply: (run) => {
@@ -80,22 +85,19 @@ export const TROUPES: TroupeDef[] = [
   },
   {
     id: 'pinche', name: 'Pinchés à crête blanche', species: 'Saguinus oedipus', art: 'troupe_pinche', unlock: 'etage_5',
-    desc: '**4 types** de fruits × **12 fruits**, mais seulement **4 Cueillettes** par branche.',
-    setup: (run, rand) => {
-      const dropped = randInt(rand, run.kinds.length);
-      restock(run, run.kinds.filter((_, i) => i !== dropped), 12);
-      run.base.moves = 4;
+    desc: '**4 tamarins** au lieu de 3, mais ils ne voient qu’à **1 case**.',
+    setup: (run) => {
+      run.base.troupe = 4;
+      run.base.sight = 1;
     },
   },
   {
     id: 'mains_dorees', name: 'Tamarins à mains dorées', species: 'Saguinus midas', art: 'troupe_mains_dorees', unlock: 'balancer_100',
-    desc: '**+2 Balancers**, un Balancer jette jusqu’à **7 fruits**, mais seulement **4 emplacements** de totem.',
+    desc: '**2 tamarins** seulement, mais **4 fruits** en main et **+2 Balancers**.',
     setup: (run) => {
+      run.base.troupe = 2;
+      run.base.hand = 4;
       run.base.tosses += 2;
-      run.base.tossSize = 7;
-      run.totemSlots = 4;
-      // Already owned: the shop must not offer it again.
-      run.upgrades.push('grand_panier');
     },
   },
   {
@@ -107,12 +109,13 @@ export const TROUPES: TroupeDef[] = [
     },
   },
   {
-    id: 'goeldi', name: 'Tamarins de Goeldi', species: 'Callimico goeldii', art: 'troupe_goeldi', unlock: 'chain_12',
-    desc: 'Plateau **7×7**, **5 types** de fruits × **14 fruits**, quotas **+30 %**.',
+    id: 'goeldi', name: 'Tamarins de Goeldi', species: 'Callimico goeldii', art: 'troupe_goeldi', unlock: 'feast_4',
+    desc: '**Grande clairière** (61 cases, 8 rochers), **5 tamarins**, de l’**ananas** au verger, quotas **+30 %**.',
     setup: (run) => {
-      restock(run, run.kinds, 14);
-      run.base.cols = 7;
-      run.base.rows = 7;
+      restock(run, [...kindIds(4), 'ananas'], 5);
+      run.base.radius = 4;
+      run.base.rocks = 8;
+      run.base.troupe = 5;
       run.flags.quotaMult = (run.flags.quotaMult ?? 1) * 1.3;
     },
   },
@@ -133,13 +136,15 @@ export const TROUPES: TroupeDef[] = [
   },
 ];
 
+// Each step stacks on the previous ones.
 export const ALTITUDES: AltitudeDef[] = [
-  { desc: 'Quotas **+15 %**.', quotaMult: 1.15 },
+  { desc: 'Quotas **+10 %**.', quotaMult: 1.1 },
   { desc: 'Récompense de branche **−1 noix**.', apply: (run) => { run.flags.rewardBonus = (run.flags.rewardBonus ?? 0) - 1; } },
-  { desc: 'Quotas des Prédateurs **+25 %**.', apply: (run) => { run.flags.bossQuotaMult = (run.flags.bossQuotaMult ?? 1) * 1.25; } },
-  { desc: 'Tout coûte **1 noix de plus**.', apply: (run) => { run.eco.discount += 1; } },
+  { desc: 'Quotas des Prédateurs **+20 %**.', apply: (run) => { run.flags.bossQuotaMult = (run.flags.bossQuotaMult ?? 1) * 1.2; } },
   { desc: '**Un Balancer** de moins.', apply: (run) => { run.base.tosses -= 1; } },
-  { desc: 'Plafond des intérêts **−2** (3 au départ).', apply: (run) => { run.eco.interestCap = Math.max(0, run.eco.interestCap - 2); } },
-  { desc: 'Quotas **+20 %** de plus.', quotaMult: 1.2 },
-  { desc: '**Un emplacement** de totem de moins.', apply: (run) => { run.totemSlots = Math.max(1, run.totemSlots - 1); } },
+  { desc: `Plafond des intérêts **−2** (${INTEREST_CAP - 2} au départ).`, apply: (run) => { run.eco.interestCap = Math.max(0, run.eco.interestCap - 2); } },
+  { desc: 'La boutique propose **1 article de moins**.', apply: (run) => { run.eco.shopSlots = Math.max(1, run.eco.shopSlots - 1); } },
+  { desc: '**Un jour** de moins par branche.', apply: (run) => { run.base.days -= 1; } },
+  { desc: 'Les fruits mûrissent **1 jour plus tard**.', apply: (run) => { run.base.ripen += 1; } },
 ];
+

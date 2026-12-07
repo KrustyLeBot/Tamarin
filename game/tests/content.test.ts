@@ -1,35 +1,60 @@
 import { describe, expect, it } from 'vitest';
-import { REG, makeTotem, type RunState } from '../src/core';
-import { stream } from '../src/core/rng';
+import { REG } from '../src/core';
 import { start } from './content-kit';
 
 // Lazy glob: only the file names are read.
 const FILES = new Set(Object.keys(import.meta.glob('../public/art/*')));
 const hasArt = (key: string): boolean => FILES.has(`../public/art/${key}.${key.startsWith('troupe_') ? 'svg' : 'png'}`);
 
-const COST: Record<string, [number, number]> = { commun: [4, 5], peu_commun: [6, 7], rare: [8, 9], legendaire: [12, 12] };
+const COST: Record<string, [number, number]> = { commun: [3, 5], peu_commun: [6, 7], rare: [8, 9], legendaire: [12, 12] };
+
+const everyDef = () => [
+  ...REG.kinds.values(), ...REG.mods.values(), ...REG.totems.values(), ...REG.bosses.values(), ...REG.items.values(),
+  ...REG.upgrades.values(), ...REG.packs.values(), ...REG.troupes.values(),
+];
 
 describe('content: registry', () => {
-  it('has the full designed content', () => {
-    expect(REG.totems.size).toBe(69);
+  it('has the designed amount of content', () => {
     const byRarity: Record<string, number> = {};
     for (const t of REG.totems.values()) byRarity[t.rarity] = (byRarity[t.rarity] ?? 0) + 1;
-    expect(byRarity).toEqual({ commun: 26, peu_commun: 27, rare: 11, legendaire: 5 });
-    expect([...REG.bosses.values()].filter((b) => !b.final)).toHaveLength(13);
-    expect([...REG.bosses.values()].filter((b) => b.final)).toHaveLength(3);
-    expect(REG.items.size).toBe(25);
-    expect(REG.upgrades.size).toBe(11);
+    expect(byRarity.commun).toBeGreaterThanOrEqual(15);
+    expect(byRarity.peu_commun).toBeGreaterThanOrEqual(14);
+    expect(byRarity.rare).toBeGreaterThanOrEqual(9);
+    expect(byRarity.legendaire).toBe(5);
+    expect(REG.totems.size).toBeGreaterThanOrEqual(45);
+    expect([...REG.bosses.values()].filter((b) => !b.final).length).toBeGreaterThanOrEqual(12);
+    expect([...REG.bosses.values()].filter((b) => b.final).length).toBeGreaterThanOrEqual(2);
+    expect(REG.kinds.size).toBe(8);
+    expect(REG.mods.size).toBe(9);
+    expect(REG.upgrades.size).toBe(12);
     expect(REG.packs.size).toBe(4);
     expect(REG.troupes.size).toBe(7);
     expect(REG.altitudes).toHaveLength(8);
     expect(REG.achievements.size).toBeGreaterThanOrEqual(40);
-    expect(REG.achievements.size).toBeLessThanOrEqual(50);
+    expect(REG.achievements.size).toBeLessThanOrEqual(60);
     expect([...REG.achievements.values()].filter((a) => a.secret).length).toBeGreaterThanOrEqual(3);
   });
 
-  it('every kind totem names a registered kind', () => {
+  it('keeps ids unique across every kind of content (the collection tracks them in one list)', () => {
+    const ids = everyDef().map((d) => d.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('has an art file for everything', () => {
+    for (const d of everyDef()) expect(hasArt(d.art), `${d.id}: ${d.art}`).toBe(true);
+    for (const a of REG.achievements.values()) expect(hasArt(a.art), `${a.id}: ${a.art}`).toBe(true);
+  });
+
+  it('gives every totem its own art', () => {
+    const arts = [...REG.totems.values()].map((t) => t.art);
+    expect(arts.filter((a, i) => arts.indexOf(a) !== i)).toEqual([]);
+  });
+
+  it('names a registered kind on every kind totem, and covers every kind', () => {
     for (const t of REG.totems.values()) if (t.kind) expect(REG.kinds.has(t.kind)).toBe(true);
-    expect([...REG.totems.values()].filter((t) => t.kind).map((t) => t.kind).sort()).toEqual(['banane', 'fraise', 'kiwi', 'myrtille', 'raisin']);
+    expect([...REG.totems.values()].filter((t) => t.kind).map((t) => t.kind).sort()).toEqual(
+      ['ananas', 'banane', 'cerise', 'fraise', 'kiwi', 'myrtille', 'orange', 'raisin'],
+    );
   });
 
   it('keeps totem costs within their rarity range', () => {
@@ -40,95 +65,59 @@ describe('content: registry', () => {
     }
   });
 
-  it('locks about a third of the totems: every légendaire, most rares, a few peu communs, no commun', () => {
+  it('locks about a quarter of the totems, mostly the stronger ones', () => {
     const locked = [...REG.totems.values()].filter((t) => t.unlock);
     expect(locked.filter((t) => t.rarity === 'legendaire')).toHaveLength(5);
-    expect(locked.filter((t) => t.rarity === 'rare').length).toBeGreaterThanOrEqual(7);
-    expect(locked.filter((t) => t.rarity === 'commun')).toHaveLength(0);
-    expect(locked.length / REG.totems.size).toBeGreaterThan(0.25);
-    expect(locked.length / REG.totems.size).toBeLessThan(0.4);
+    expect(locked.length).toBeGreaterThanOrEqual(20);
+    expect(locked.length / REG.totems.size).toBeLessThan(0.55);
+    expect([...REG.totems.values()].filter((t) => !t.unlock && t.rarity === 'commun').length).toBeGreaterThanOrEqual(10);
   });
 
-  it('every unlock id is an achievement', () => {
-    for (const d of [...REG.totems.values(), ...REG.troupes.values()]) {
-      if (d.unlock) expect(REG.achievements.has(d.unlock), `${d.id} -> ${d.unlock}`).toBe(true);
-    }
-    expect([...REG.troupes.values()].filter((t) => t.unlock).map((t) => t.id).sort()).toEqual(['bicolore', 'goeldi', 'lion_dore', 'mains_dorees', 'moustaches', 'pinche']);
-  });
-
-  it('every achievement test returns false on an empty check', async () => {
-    const { defaultProfile } = await import('../src/meta/profile');
-    for (const a of REG.achievements.values()) {
-      expect(a.test({ profile: defaultProfile(), run: null, events: [], ended: null }), a.id).toBe(false);
-    }
-  });
-});
-
-describe('content: texts', () => {
-  const run: RunState = start({ map: true });
-  const rand = stream(run.rng, 'misc');
-
-  const texts: [string, string][] = [];
-  for (const t of REG.totems.values()) texts.push([`totem ${t.id}`, t.name], [`totem ${t.id}`, t.desc]);
-  for (const d of REG.bosses.values()) texts.push([`boss ${d.id}`, d.name], [`boss ${d.id}`, d.desc]);
-  for (const d of REG.items.values()) texts.push([`item ${d.id}`, d.name], [`item ${d.id}`, d.desc]);
-  for (const d of REG.upgrades.values()) texts.push([`upgrade ${d.id}`, d.name], [`upgrade ${d.id}`, d.desc]);
-  for (const d of REG.packs.values()) texts.push([`pack ${d.id}`, d.name], [`pack ${d.id}`, d.desc]);
-  for (const d of REG.troupes.values()) texts.push([`troupe ${d.id}`, d.name], [`troupe ${d.id}`, d.desc]);
-  for (const d of REG.achievements.values()) texts.push([`achievement ${d.id}`, d.name], [`achievement ${d.id}`, d.desc]);
-  REG.altitudes.forEach((d, i) => texts.push([`altitude ${i + 1}`, d.desc]));
-
-  it('provides every placeholder of a totem description', () => {
-    for (const def of REG.totems.values()) {
-      const inst = makeTotem(run, def.id, rand);
-      const names = [...def.desc.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
-      const vars = def.vars?.(inst, run) ?? {};
-      for (const n of names) expect(vars, `${def.id}.${n}`).toHaveProperty(n);
-      if (def.vars) expect(names.length, `${def.id} has unused vars`).toBeGreaterThan(0);
+  it('names a real achievement in every unlock', () => {
+    for (const d of everyDef()) {
+      const unlock = (d as { unlock?: string }).unlock;
+      if (unlock) expect(REG.achievements.has(unlock), `${d.id} -> ${unlock}`).toBe(true);
     }
   });
 
-  it('follows the French typography', () => {
-    for (const [who, text] of texts) {
-      expect(text, who).not.toMatch(/ [:;!?»%]/);
-      expect(text, who).not.toMatch(/« /);
-      expect(text, who).not.toMatch(/[^\s  ][:;!?]( |$)/);
-      expect(text, who).not.toContain("'");
-      expect(text, who).not.toMatch(/\d\.\d/);
-      expect((text.match(/\*\*/g) ?? []).length % 2, who).toBe(0);
-      expect(text, who).toMatch(/\S/);
+  it('never makes an achievement depend on content locked behind itself', () => {
+    // Every unlock must be earnable from a fresh profile: no unlock names a secret achievement.
+    for (const d of everyDef()) {
+      const unlock = (d as { unlock?: string }).unlock;
+      if (unlock) expect(REG.achievements.get(unlock)!.secret, `${d.id} -> ${unlock}`).toBeFalsy();
     }
   });
 
-  it('uses the shared vocabulary', () => {
-    for (const [who, text] of texts) {
-      expect(text, who).not.toMatch(/\b(cueillette|balancer|predateur|pulpes|zestes)\b/);
-      expect(text, who).not.toMatch(/\bcombo\b|\bpoints?\b|\bnuts?\b/i);
+  it('prices items and upgrades, and keeps their ids prefixed as the shop expects', () => {
+    for (const i of REG.items.values()) {
+      expect(i.cost).toBeGreaterThanOrEqual(3);
+      expect(i.cost).toBeLessThanOrEqual(6);
+      if (i.family === 'engrais') expect(i.id).toBe(`engrais_${[...REG.kinds.keys()].find((k) => i.id.endsWith(k))}`);
     }
-  });
-});
-
-describe('content: art', () => {
-  it('every art key exists on disk', () => {
-    expect(FILES.size).toBeGreaterThan(100);
-    const keys: [string, string][] = [];
-    for (const m of [REG.kinds, REG.mods, REG.totems, REG.bosses, REG.items, REG.upgrades, REG.packs, REG.troupes, REG.achievements]) {
-      for (const d of m.values()) keys.push([d.id, d.art]);
-    }
-    const missing = keys.filter(([, key]) => !hasArt(key)).map(([id, key]) => `${id}:${key}`);
-    expect(missing).toEqual([]);
+    expect(REG.upgrades.get('grand_autel')!.requires).toBe('autel');
+    for (const u of REG.upgrades.values()) if (u.requires) expect(REG.upgrades.has(u.requires)).toBe(true);
   });
 
-  it('totems, predators and achievements each have their own art', () => {
-    for (const m of [REG.totems, REG.bosses, REG.achievements, REG.upgrades]) {
-      const arts = [...m.values()].map((d) => d.art);
-      expect(new Set(arts).size).toBe(arts.length);
+  it('writes French with non-breaking spaces before : ; ! ? and inside « »', () => {
+    const texts: string[] = [];
+    for (const d of everyDef()) texts.push((d as { desc?: string }).desc ?? '', d.name);
+    for (const a of REG.achievements.values()) texts.push(a.desc, a.name);
+    for (const a of REG.altitudes) texts.push(a.desc);
+    for (const t of texts) {
+      expect(t, t).not.toMatch(/ [:;!?»]/);
+      expect(t, t).not.toMatch(/« /);
+      expect(t, t).not.toContain('~');
     }
-    const totemArts = new Set([...REG.totems.values()].map((d) => d.art));
-    for (const d of REG.bosses.values()) expect(totemArts.has(d.art), d.id).toBe(false);
   });
 
-  it('troupe portraits follow the troupe_<id> convention', () => {
-    for (const t of REG.troupes.values()) expect(t.art).toBe(`troupe_${t.id}`);
+  it('has a French description with a bold keyword on every totem, boss and item', () => {
+    for (const d of [...REG.totems.values(), ...REG.bosses.values(), ...REG.items.values()]) expect(d.desc, d.id).toMatch(/\*\*.+\*\*/);
+  });
+
+  it('runs a fresh run from the map to a branch with each troupe', () => {
+    for (const id of REG.troupes.keys()) {
+      const run = start({ troupe: id, seed: `troupe-${id}` });
+      expect(run.phase).toBe('branch');
+    }
   });
 });

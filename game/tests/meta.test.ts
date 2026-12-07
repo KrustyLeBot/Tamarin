@@ -16,7 +16,7 @@ import {
 import { recordAbandon, recordAction } from '../src/meta/record';
 import { loadRun, runMatchesContent, saveRun } from '../src/meta/runSave';
 import type { AchievementDef, Profile } from '../src/meta/types';
-import { bestChain } from '../sim/bot';
+import { botDay } from './content-kit';
 
 const NOW = new Date(Date.UTC(2026, 11, 7, 12, 0, 0));
 
@@ -49,12 +49,12 @@ describe('profile loading', () => {
     store.set(
       'profile',
       JSON.stringify({
-        v: 1,
+        v: PROFILE_VERSION,
         extra: { keep: true },
         settings: { sound: false, music: 'loud' },
-        stats: { runs: 3, bestChain: 'x', kindCounts: { banane: 5, bad: 'y' }, mystery: 7 },
+        stats: { runs: 3, bestFeast: 'x', kindCounts: { banane: 5, bad: 'y' }, mystery: 7 },
         achievements: ['a', 3, 'a'],
-        daily: { history: { '2026-01-01': { won: true, etage: 3, branch: 1, bestChain: 9 }, '2026-01-02': 'oops' } },
+        daily: { history: { '2026-01-01': { won: true, etage: 3, branch: 1, bestFeast: 9 }, '2026-01-02': 'oops' } },
       }),
     );
     const { profile, error } = loadProfile();
@@ -62,7 +62,7 @@ describe('profile loading', () => {
     const def = defaultProfile();
     expect(profile.settings).toEqual({ ...def.settings, sound: false });
     expect(profile.stats.runs).toBe(3);
-    expect(profile.stats.bestChain).toBe(0);
+    expect(profile.stats.bestFeast).toBe(0);
     expect(profile.stats.noixSpent).toBe(0);
     expect(profile.stats.kindCounts).toEqual({ banane: 5 });
     expect((profile.stats as Record<string, unknown>).mystery).toBe(7);
@@ -170,15 +170,14 @@ describe('unlocks', () => {
 function playRecorded(seed: string) {
   let run = fresh(seed);
   let profile = defaultProfile();
-  const expected = { tosses: 0, rerolls: 0, totemsBought: 0, totemsSold: 0, noixSpent: 0, chains: 0, items: 0, packs: 0 };
+  const expected = { tosses: 0, rerolls: 0, totemsBought: 0, totemsSold: 0, noixSpent: 0, feasts: 0, items: 0, packs: 0, eaten: 0 };
   const summaries: unknown[] = [];
-  let totalEvents: GameEvent[] = [];
   const step = (action: Action): void => {
     const before = run;
     const res = act(run, action);
     run = res.run;
-    totalEvents = totalEvents.concat(res.events);
-    expected.chains += res.events.filter((e) => e.t === 'total').length;
+    expected.feasts += res.events.filter((e) => e.t === 'total').length;
+    expected.eaten += res.events.filter((e) => e.t === 'eat').length;
     expected.items += res.events.filter((e) => e.t === 'item').length;
     const rec = recordAction(profile, before, run, res.events, NOW);
     profile = rec.profile;
@@ -186,18 +185,14 @@ function playRecorded(seed: string) {
   };
   let rerolled = false;
   let sold = false;
-  for (let guard = 0; guard < 4000 && (run.phase as string) !== "lost"; guard++) {
+  for (let guard = 0; guard < 4000 && (run.phase as string) !== 'lost'; guard++) {
     if (run.phase === 'map') step({ a: 'start' });
     else if (run.phase === 'branch') {
-      if (run.b!.tossesLeft > 0 && run.b!.moveIndex === 0) {
-        const cells = run.b!.board.flatMap((t, i) => (t && !t.locked ? [i] : [])).slice(0, 2);
-        step({ a: 'toss', cells });
+      if (run.b!.tossesLeft > 0 && run.b!.day === 0) {
+        step({ a: 'toss' });
         expected.tosses++;
-        if (run.phase !== 'branch') continue;
       }
-      const best = bestChain(run, 400);
-      if (!best) break;
-      step({ a: 'chain', path: best.path });
+      step(botDay(run));
     } else if (run.phase === 'reward') step({ a: 'collect' });
     else if (run.phase === 'won') step({ a: 'continue' });
     else if (run.phase === 'shop') {
@@ -222,23 +217,27 @@ function playRecorded(seed: string) {
       step({ a: 'leaveShop' });
     }
     // Stop after a few étages: enough shops, and endless runs would take forever.
-    if (run.etage > 4 && run.phase !== 'lost') break;
+    if (run.etage > 3 && run.phase !== 'lost') break;
   }
-  return { run, profile, expected, summaries, totalEvents };
+  return { run, profile, expected, summaries };
 }
 
 describe('recordAction over a bot-played run', () => {
   it('counts every statistic exactly once', () => {
     const { run, profile, expected } = playRecorded('meta-bot-1');
     const s = profile.stats;
-    expect(s.chains).toBe(run.stats.chains);
-    expect(s.chains).toBe(expected.chains);
+    expect(s.feasts).toBe(run.stats.feasts);
+    expect(s.feasts).toBe(expected.feasts);
+    expect(s.fruitsEaten).toBe(run.stats.fruitsEaten);
+    expect(s.fruitsEaten).toBe(expected.eaten);
+    expect(s.scares).toBeGreaterThanOrEqual(0);
     expect(s.tosses).toBe(run.stats.tosses);
     expect(s.tosses).toBe(expected.tosses);
     expect(s.noixEarned).toBe(run.stats.noixEarned);
     expect(s.branchesWon).toBe(run.stats.branchesWon);
-    expect(s.bestChain).toBe(run.stats.bestChain);
-    expect(s.longestChain).toBe(run.stats.longestChain);
+    expect(s.bestFeast).toBe(run.stats.bestFeast);
+    expect(s.mostEaters).toBe(run.stats.mostEaters);
+    expect(s.feasts).toBeGreaterThan(0);
     expect(s.kindCounts).toEqual(run.stats.kindCounts);
     expect(s.itemsUsed).toBe(expected.items);
     expect(s.totemsBought).toBe(expected.totemsBought);
@@ -290,10 +289,12 @@ describe('recordAction over a bot-played run', () => {
     const shop = withPhase(base, { phase: 'shop', etage: 9, endless: false });
     const reward = withPhase(base, { phase: 'reward', etage: 8, branch: 2 });
     const won = withPhase(base, { phase: 'won', etage: 9, branch: 0 });
-    won.stats.bestChain = 1234;
+    won.stats.bestFeast = 1234;
+    won.stats.mostEaters = 3;
+    won.stats.fruitsEaten = 21;
 
     let r = recordAction(defaultProfile(), reward, won, [{ t: 'branchWon' }], NOW);
-    expect(r.summary).toMatchObject({ won: true, etage: 8, branch: 2, killer: null, bestChain: 1234 });
+    expect(r.summary).toMatchObject({ won: true, etage: 8, branch: 2, killer: null, bestFeast: 1234, mostEaters: 3, fruitsEaten: 21 });
     expect(r.profile.stats).toMatchObject({ runs: 1, wins: 1, highestEtage: 8, endlessEtage: 0 });
     expect(r.profile.stats.troupeWins.empereur).toBe(1);
     expect(r.profile.stats.altitudeWins.empereur).toEqual([0, 1]);
@@ -339,24 +340,26 @@ describe('recordAction over a bot-played run', () => {
 
 describe('achievements through recordAction', () => {
   const stubs: AchievementDef[] = [
-    { id: 'dependent', name: 'D', desc: '', art: 'x', test: ({ profile }) => profile.achievements.includes('chains') },
-    { id: 'chains', name: 'C', desc: '', art: 'x', test: ({ profile }) => profile.stats.chains >= 1 },
+    { id: 'dependent', name: 'D', desc: '', art: 'x', test: ({ profile }) => profile.achievements.includes('feasts') },
+    { id: 'feasts', name: 'C', desc: '', art: 'x', test: ({ profile }) => profile.stats.feasts >= 1 },
     { id: 'first_win', name: 'W', desc: '', art: 'x', test: ({ ended }) => ended === 'won' },
     { id: 'never', name: 'N', desc: '', art: 'x', test: () => false },
   ];
 
-  it('earns in order, chains dependent achievements and never earns twice', () => {
+  it('earns in order, resolves dependent achievements and never earns twice', () => {
     setAchievementDefs(stubs);
     const run = fresh('meta-ach');
     const started = act(run, { a: 'start' }).run;
-    const best = bestChain(started)!;
-    const played = act(started, { a: 'chain', path: best.path });
+    let played = act(started, botDay(started));
+    // Rest until the troupe eats something.
+    for (let i = 0; i < 9 && !played.events.some((e) => e.t === 'total'); i++) played = act(played.run, botDay(played.run));
+    expect(played.events.some((e) => e.t === 'total')).toBe(true);
     const first = recordAction(defaultProfile(), started, played.run, played.events, NOW);
-    expect(first.earned.map((a) => a.id)).toEqual(['chains', 'dependent']);
-    expect(first.profile.achievements).toEqual(['chains', 'dependent']);
+    expect(first.earned.map((a) => a.id)).toEqual(['feasts', 'dependent']);
+    expect(first.profile.achievements).toEqual(['feasts', 'dependent']);
     const again = recordAction(first.profile, started, played.run, played.events, NOW);
     expect(again.earned).toEqual([]);
-    expect(again.profile.achievements).toEqual(['chains', 'dependent']);
+    expect(again.profile.achievements).toEqual(['feasts', 'dependent']);
   });
 
   it('passes the ending to the tests', () => {
@@ -484,7 +487,7 @@ describe('daily challenge', () => {
 describe('run save', () => {
   function playedRun(): RunState {
     let run = act(fresh('meta-save'), { a: 'start' }).run;
-    for (let i = 0; i < 2 && run.phase === "branch"; i++) run = act(run, { a: "chain", path: bestChain(run, 400)!.path }).run;
+    for (let i = 0; i < 3 && run.phase === 'branch'; i++) run = act(run, botDay(run)).run;
     return run;
   }
 
@@ -496,7 +499,8 @@ describe('run save', () => {
 
   it('round-trips a run in the shop', () => {
     let run = act(fresh('meta-save-shop'), { a: 'start' }).run;
-    for (let guard = 0; guard < 200 && run.phase === 'branch'; guard++) run = act(run, { a: 'chain', path: bestChain(run, 400)!.path }).run;
+    run.b!.quota = 1;
+    for (let guard = 0; guard < 200 && run.phase === 'branch'; guard++) run = act(run, botDay(run)).run;
     if (run.phase === 'reward') run = act(run, { a: 'collect' }).run;
     saveRun(run);
     expect(loadRun()).toEqual(run);
@@ -534,7 +538,11 @@ describe('run save', () => {
       boss: (r) => void (r.boss = 'renamed'),
       kind: (r) => void (r.deck[0].kind = 'renamed'),
       mod: (r) => void (r.deck[0].mod = 'renamed'),
-      boardTile: (r) => void (r.b!.board[0]!.kind = 'renamed'),
+      handTile: (r) => void (r.b!.hand[0].kind = 'renamed'),
+      bagTile: (r) => void (r.b!.bag[0].mod = 'renamed'),
+      fruitTile: (r) => void (r.b!.fruits[0] = { tile: { id: 999, kind: 'renamed' }, wait: 0 }),
+      bossInBranch: (r) => void (r.b!.boss = 'renamed'),
+      oldBoard: (r) => void ((r.b as unknown as Record<string, unknown>).fruits = undefined),
       totem: (r) => void r.totems.push({ id: 'renamed', uid: 1, data: {} }),
       item: (r) => void r.items.push('renamed'),
       upgrade: (r) => void r.upgrades.push('renamed'),

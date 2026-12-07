@@ -44,10 +44,10 @@ export function whyBlocked(run: RunState, o: Offer): string {
 export function totemWhen(def: TotemDef): string {
   const out: string[] = [];
   if (def.copyRight) out.push('Joue comme le totem posé à sa droite.');
-  if (def.onTile || def.retrigger) out.push('Agit sur les fruits de la chaîne, un par un, dans l’ordre.');
-  if (def.onScore) out.push('Joue une fois par chaîne, après les fruits, de gauche à droite.');
-  if (def.rules || def.link) out.push('Change les règles du plateau tant qu’il est en place.');
-  if (def.afterChain) out.push('Réagit après chaque Cueillette.');
+  if (def.onFruit || def.retrigger) out.push('Agit sur les fruits du festin, un par un, dans l’ordre des tamarins.');
+  if (def.onFeast) out.push('Joue une fois par festin, après les fruits, de gauche à droite.');
+  if (def.rules || def.ripen) out.push('Change les règles de la clairière tant qu’il est en place.');
+  if (def.afterDay) out.push('Réagit à la fin de chaque jour.');
   if (def.onToss) out.push('Réagit à chaque Balancer.');
   if (def.onBranchStart) out.push('Agit au début de chaque branche.');
   if (def.onBranchEnd) out.push('Agit à la fin de chaque branche.');

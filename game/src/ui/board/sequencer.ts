@@ -1,20 +1,23 @@
 // Replays the engine's GameEvent list as animation against the PREVIOUS run state. The store swaps
 // to the new state when it ends (or when the player taps to skip: `cancel()` stops it at once).
 import { audio } from '../../audio';
-import { kindDef, modDef, totemDef, type Fx, type GameEvent, type RunState, type Tile } from '../../core';
+import { hex, kindDef, modDef, totemDef, type Fx, type GameEvent, type RunState, type Tile } from '../../core';
 import { buzz } from '../feedback';
 import { fmt, fmtZeste } from '../fmt';
 import type { HudApi } from './hudapi';
 
 export interface BoardApi {
   cellCenter(cell: number): { x: number; y: number };
-  bumpTile(id: number, opts: { leave: boolean; dead?: boolean; ms: number }): void;
-  flashTile(id: number): void;
-  fadeTrail(): void;
-  swirlOut(): void;
-  flyAway(cells: number[]): void;
+  placeFruit(cell: number, tile: Tile, wait: number, from: DOMRect | null, ms: number): Promise<void>;
+  hop(id: number, to: number, ms: number): Promise<void>;
+  eat(cell: number, ms: number): Promise<void>;
+  bump(cell: number): void;
+  ripen(cells: number[]): void;
+  tickDown(after: RunState): void;
+  huntStep(id: number, to: number, ms: number): Promise<void>;
+  scare(hunter: number, tamarin: number, days: number): void;
+  pulseCells(cells: number[]): void;
   greyOut(): void;
-  queueAct(cells: number[], what: string, tileIds?: number[]): void;
 }
 
 export interface FxApi {
@@ -54,6 +57,8 @@ const center = (el: HTMLElement | null | undefined): { x: number; y: number } =>
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+const ACT_COLOR: Record<string, string> = { rot: '#9a7b3c', poison: '#8fe04a', web: '#f2f2f2', raze: '#9aa59e' };
+
 export async function playEvents(events: GameEvent[], c: SeqCtx): Promise<void> {
   const { before, after, board, fx, hud, ctl } = c;
   const dead = () => ctl.cancelled;
@@ -68,19 +73,22 @@ export async function playEvents(events: GameEvent[], c: SeqCtx): Promise<void> 
       const t = setTimeout(done, ms / c.speed);
       ctl.wake.add(done);
     });
+  const ms = (n: number) => n / c.speed;
 
   const tiles = new Map<number, Tile>();
-  before.b?.board.forEach((t) => t && tiles.set(t.id, t));
+  const bb = before.b;
+  bb?.hand.forEach((t) => tiles.set(t.id, t));
+  bb?.fruits.forEach((f) => f && tiles.set(f.tile.id, f.tile));
   const liveTotems = before.totems.slice();
-  const compress = events.length > 40 ? Math.max(0.4, 40 / events.length) : 1;
+  const compress = events.length > 60 ? Math.max(0.5, 60 / events.length) : 1;
   let rank = 0;
   const stepMs = () => Math.max(45, 110 * Math.pow(0.93, rank)) * compress;
   let noixShown = before.noix;
+  let daysShown = bb?.daysLeft ?? 0;
 
   const colorOf = (id: number) => (tiles.get(id) ? kindDef(tiles.get(id)!.kind).color : '#ffffff');
   const uid = (slot: number) => liveTotems[slot]?.uid;
   const totemPos = (slot: number) => center(uid(slot) !== undefined ? hud.totemEl(uid(slot)!) : null);
-  const totalEvent = events.find((x): x is Extract<GameEvent, { t: 'total' }> => x.t === 'total');
 
   /** Spawns the tokens of an effect at `from`: they fly to their counters, which then update. */
   function spawn(f: Fx, from: { x: number; y: number }, p: number, z: number, big = false, floatAbove = false): void {
@@ -122,58 +130,87 @@ export async function playEvents(events: GameEvent[], c: SeqCtx): Promise<void> 
   for (let i = 0; i < events.length && !dead(); i++) {
     const e = events[i];
     switch (e.t) {
+      case 'place': {
+        const tile = tiles.get(e.tileId);
+        const rect = hud.cardRect(e.tileId);
+        hud.takeCard(e.tileId);
+        daysShown = Math.max(0, daysShown);
+        audio.sfx('place');
+        buzz('light');
+        if (tile) await board.placeFruit(e.cell, tile, e.wait, rect, ms(360));
+        await sleep(380);
+        break;
+      }
+      case 'rest': {
+        const p = board.cellCenter(hex(bb?.rules.radius ?? 3).center);
+        void fx.float('Repos', p.x, p.y, 'w', 24, 30, 700);
+        await sleep(300);
+        break;
+      }
+      case 'move': {
+        audio.sfx('hop', { step: e.tamarin });
+        void board.hop(e.tamarin, e.to, ms(270));
+        await sleep(250);
+        break;
+      }
+      case 'eat': {
+        const pos = board.cellCenter(e.cell);
+        const color = colorOf(e.tileId);
+        void board.eat(e.cell, ms(260));
+        board.bump(e.cell);
+        fx.burst(pos.x, pos.y, color, 10, 0.9);
+        fx.ring(pos.x, pos.y, color, 40);
+        audio.sfx('crunch');
+        buzz('tick');
+        await sleep(230);
+        break;
+      }
+      case 'ripen': {
+        board.ripen(e.cells);
+        for (const cell of e.cells) {
+          const p = board.cellCenter(cell);
+          fx.sparkle(p.x, p.y, 4);
+        }
+        audio.sfx('ripen');
+        await sleep(260);
+        break;
+      }
       case 'base': {
-        board.fadeTrail();
-        hud.setScore({ mode: 'count', label: e.label, length: totalEvent?.count ?? 0, pulpe: e.p, zeste: e.z, nectar: null });
-        hud.setMoves(Math.max(0, (before.b?.movesLeft ?? 1) - 1));
+        hud.setScore({ mode: 'count', label: e.label, eaters: e.eaters, pulpe: e.p, zeste: e.z, nectar: null });
         hud.bump('label');
         hud.bump('pulpe');
         hud.bump('zeste');
         await sleep(200);
         break;
       }
-      case 'tile': {
+      case 'fruit': {
         const pos = board.cellCenter(e.cell);
-        const nextSame = events[i + 1]?.t === 'tile' && (events[i + 1] as Extract<GameEvent, { t: 'tile' }>).tileId === e.tileId;
-        const ms = stepMs();
-        board.bumpTile(e.tileId, { leave: !nextSame, dead: e.dead, ms });
+        const ms2 = stepMs();
         if (e.dead) {
           audio.sfx('error');
-          await sleep(ms);
+          void fx.float('0', pos.x, pos.y - 10, 'w', 22, 26, 600);
+          await sleep(ms2);
           break;
         }
         if (e.src.by === 'totem') {
           const u = uid(e.src.slot);
           if (u !== undefined) hud.bumpTotem(u);
-          board.flashTile(e.tileId);
           audio.sfx(e.fx.xZeste && e.fx.xZeste > 1 ? 'mult' : 'totem');
           spawn(e.fx, totemPos(e.src.slot), e.p, e.z, false, true);
           fx.ring(pos.x, pos.y, '#ffc94a', 34);
-          await sleep(ms * 1.5);
+          await sleep(ms2 * 1.5);
         } else {
           const color = colorOf(e.tileId);
           fx.burst(pos.x, pos.y, color, 9);
-          if (tiles.get(e.tileId)?.mod && modDef(tiles.get(e.tileId)!.mod!).noix) fx.sparkle(pos.x, pos.y, 6);
+          const mod = tiles.get(e.tileId)?.mod;
+          if (mod && modDef(mod).noix) fx.sparkle(pos.x, pos.y, 6);
           if (e.again) void fx.float('Encore !', pos.x, pos.y - 22, 'w', 18, 26, 650);
           audio.sfx('tile', { step: e.index });
           buzz('tick');
           spawn(e.fx, pos, e.p, e.z);
           rank++;
-          await sleep(ms);
+          await sleep(ms2);
         }
-        break;
-      }
-      case 'blast': {
-        const pos = board.cellCenter(e.cell);
-        const src = board.cellCenter(e.from);
-        fx.ring(pos.x, pos.y, '#ff7a2a', 70);
-        fx.burst(pos.x, pos.y, '#ff9a3a', 12, 1.2);
-        if (!rank || events[i - 1]?.t !== 'blast') fx.ring(src.x, src.y, '#ffd27a', 120);
-        board.bumpTile(e.tileId, { leave: true, ms: stepMs() });
-        audio.sfx('mult');
-        buzz('medium');
-        spawn(e.fx, pos, e.p, e.z);
-        await sleep(stepMs() * 1.1);
         break;
       }
       case 'totem': {
@@ -248,6 +285,39 @@ export async function playEvents(events: GameEvent[], c: SeqCtx): Promise<void> 
         await sleep(e.delta > 0 ? 240 : 100);
         break;
       }
+      case 'scare': {
+        board.scare(e.hunter, e.tamarin, e.days);
+        const p = board.cellCenter(after.b?.tamarins.find((t) => t.id === e.tamarin)?.cell ?? 0);
+        fx.burst(p.x, p.y, '#bfe9ff', 16, 1.1);
+        fx.ring(p.x, p.y, '#cdeeff', 70);
+        audio.sfx('ice');
+        buzz('medium');
+        await sleep(420);
+        break;
+      }
+      case 'hunt': {
+        audio.sfx('prowl');
+        void board.huntStep(e.hunter, e.to, ms(300));
+        await sleep(300);
+        break;
+      }
+      case 'draw': {
+        board.tickDown(after);
+        daysShown = after.b?.daysLeft ?? daysShown;
+        hud.setDays(daysShown);
+        const drawn = e.tileIds.map((id) => after.b?.hand.find((t) => t.id === id)).filter((t): t is Tile => !!t);
+        for (const t of drawn) tiles.set(t.id, t);
+        hud.dealCards(drawn);
+        if (drawn.length) audio.sfx('fall');
+        await sleep(180 + drawn.length * 70);
+        break;
+      }
+      case 'tossed': {
+        audio.sfx('toss');
+        hud.clearHand();
+        await sleep(340);
+        break;
+      }
       case 'totemChange': {
         const u = uid(e.slot);
         if (u === undefined) break;
@@ -269,34 +339,22 @@ export async function playEvents(events: GameEvent[], c: SeqCtx): Promise<void> 
       case 'bossAct': {
         hud.bossPulse();
         if (e.what === 'mute') {
-          // `cells` are totem slots here, not board cells.
+          // `cells` are totem slots here, not clearing cells.
           for (const slot of e.cells) {
             const u = after.totems[slot]?.uid;
             if (u !== undefined) hud.bumpTotem(u);
           }
           audio.sfx('bossAct');
-        } else if (e.what === 'poison') {
-          for (const c of e.cells) {
-            const p = board.cellCenter(c);
-            fx.burst(p.x, p.y, '#8fe04a', 14, 1.1);
-            fx.ring(p.x, p.y, '#8fe04a', 80);
+        } else {
+          const color = ACT_COLOR[e.what] ?? '#ff5a6a';
+          for (const cell of e.cells) {
+            const p = board.cellCenter(cell);
+            fx.burst(p.x, p.y, color, 12, 1);
+            fx.ring(p.x, p.y, color, 70);
           }
-          audio.sfx('bossAct');
-        } else board.queueAct(e.cells, e.what, e.tileIds);
-        await sleep(300);
-        break;
-      }
-      case 'reshuffle': {
-        audio.sfx('reshuffle');
-        hud.toast('Plateau mélangé');
-        board.swirlOut();
-        await sleep(560);
-        break;
-      }
-      case 'tossed': {
-        audio.sfx('toss');
-        board.flyAway(e.cells);
-        await sleep(360 + e.cells.length * 40);
+          board.pulseCells(e.cells);
+        }
+        await sleep(320);
         break;
       }
       case 'branchWon': {
@@ -320,4 +378,5 @@ export async function playEvents(events: GameEvent[], c: SeqCtx): Promise<void> 
       }
     }
   }
+  if (!dead()) board.tickDown(after);
 }

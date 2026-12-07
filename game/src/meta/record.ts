@@ -66,8 +66,9 @@ function buildSummary(run: RunState, won: boolean, now: Date): RunSummary {
     won,
     etage: etageReached(run),
     branch: won ? 2 : run.branch,
-    bestChain: run.stats.bestChain,
-    longestChain: run.stats.longestChain,
+    bestFeast: run.stats.bestFeast,
+    mostEaters: run.stats.mostEaters,
+    fruitsEaten: run.stats.fruitsEaten,
     totalScore: run.stats.totalScore,
     totems: run.totems.map((t) => t.id),
     killer: won ? null : (run.b?.boss ?? null),
@@ -86,17 +87,19 @@ export function recordAction(
   const bs = before.stats;
   const as = after.stats;
 
-  s.chains += as.chains - bs.chains;
+  s.feasts += as.feasts - bs.feasts;
+  s.fruitsEaten += as.fruitsEaten - bs.fruitsEaten;
   s.tosses += as.tosses - bs.tosses;
   s.noixEarned += as.noixEarned - bs.noixEarned;
   s.branchesWon += as.branchesWon - bs.branchesWon;
-  s.bestChain = Math.max(s.bestChain, as.bestChain);
-  s.longestChain = Math.max(s.longestChain, as.longestChain);
+  s.bestFeast = Math.max(s.bestFeast, as.bestFeast);
+  s.mostEaters = Math.max(s.mostEaters, as.mostEaters);
   for (const [kind, n] of Object.entries(as.kindCounts)) {
     const delta = n - (bs.kindCounts[kind] ?? 0);
     if (delta) s.kindCounts[kind] = (s.kindCounts[kind] ?? 0) + delta;
   }
   s.itemsUsed += events.filter((e) => e.t === 'item').length;
+  s.scares += events.filter((e) => e.t === 'scare').length;
   if (events.some((e) => e.t === 'branchWon') && after.branch === 2) s.bossesBeaten++;
 
   const shop = shopDiff(before, after);
@@ -136,7 +139,7 @@ export function recordAction(
       wins[after.altitude]++;
     }
     const key = after.mode === 'daily' ? dailyKeyOfSeed(after.seed) : null;
-    if (key && recordDaily(p, key, { won: wonNow, etage: summary.etage, branch: summary.branch, bestChain: summary.bestChain })) {
+    if (key && recordDaily(p, key, { won: wonNow, etage: summary.etage, branch: summary.branch, bestFeast: summary.bestFeast })) {
       s.dailyPlayed++;
       if (wonNow) s.dailyWon++;
     }

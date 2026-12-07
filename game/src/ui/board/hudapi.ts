@@ -1,8 +1,8 @@
-// What the scoring sequencer may ask of the Branch screen's HUD.
+// What the day sequencer may ask of the Branch screen's HUD.
 export interface ScoreView {
   mode: 'idle' | 'live' | 'count';
   label: string;
-  length: number;
+  eaters: number;
   pulpe: number;
   zeste: number;
   nectar: number | null;
@@ -18,7 +18,7 @@ export interface HudApi {
   slam(): void;
   setQuota(score: number): void;
   setNoix(n: number): void;
-  setMoves(n: number): void;
+  setDays(n: number): void;
   setBadge(uid: number, text: string): void;
   bumpTotem(uid: number): void;
   hideTotem(uid: number): void;
@@ -27,4 +27,12 @@ export interface HudApi {
   toast(text: string): void;
   shake(amount: number): void;
   flash(amount: number): void;
+  /** Rectangle of a card of the hand, for the fruit that leaves it. */
+  cardRect(tileId: number): DOMRect | null;
+  /** The card leaves the hand without a flourish. */
+  takeCard(tileId: number): void;
+  /** The whole hand is thrown away. */
+  clearHand(): void;
+  /** New cards slide in. */
+  dealCards(tiles: import('../../core').Tile[]): void;
 }

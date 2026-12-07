@@ -29,8 +29,7 @@ const RARITY_TONE = { commun: 'var(--r-commun)', peu_commun: 'var(--r-peu-commun
 /** The rules text without the live values only a run can fill in. */
 export function staticRules(id: string, desc: string): { text: string; vars: Record<string, string | number> } {
   const text = desc.replace(/\s*\((?:Actuellement|Série en cours|Compteur)[^)]*\)/, '');
-  if (id === 'greffon') return { text: 'Deux **types de fruits** tirés au sort quand le totem apparaît se relient entre eux.', vars: {} };
-  return { text, vars: { z: 14, k: 'un type tiré au sort' } };
+  return { text, vars: { z: 14, k: 'un type tiré au sort', a: 'un type tiré au sort', b: 'un autre type tiré au sort' } };
 }
 
 const need = (profile: Profile, unlock: string | undefined): Entry['need'] => {

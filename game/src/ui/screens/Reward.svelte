@@ -45,7 +45,7 @@
 
   function icon(label: string, slot?: number): string {
     if (slot !== undefined && run.totems[slot]) return totemDef(run.totems[slot].id).art;
-    if (label.startsWith('Cueillettes')) return 'leaf_fluttering_in_wind';
+    if (label.startsWith('Jours restants')) return 'hourglass_not_done';
     if (label.startsWith('Intérêts')) return 'chart_increasing';
     return boss ? 'trophy' : 'seedling';
   }

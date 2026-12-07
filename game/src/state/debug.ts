@@ -1,6 +1,5 @@
 // Test hooks for automated driving: window.__tamarin (dev server or ?debug only).
-import { bestChain } from '../../sim/bot';
-import { REG, newRun, type Action, type NewRunOptions, type RunState } from '../core';
+import { REG, newRun, previewDay, type Action, type NewRunOptions, type RunState } from '../core';
 import type { UpdateState } from '../platform/bridge';
 import type { Profile } from '../meta/types';
 import { game } from './game.svelte';
@@ -14,6 +13,21 @@ declare global {
 
 export const debugEnabled: boolean =
   import.meta.env.DEV || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug'));
+
+/** One-day search: the placement with the best nectar today (ties: more eaters, then the first found). */
+function bestPlace(run: RunState | null): { hand: number; cell: number } | null {
+  const b = run?.b;
+  if (!run || !b || run.phase !== 'branch') return null;
+  let best: { hand: number; cell: number; score: number; eaters: number } | null = null;
+  for (let hand = 0; hand < b.hand.length; hand++) {
+    for (let cell = 0; cell < b.fruits.length; cell++) {
+      const p = previewDay(run, hand, cell);
+      if (!p) continue;
+      if (!best || p.score > best.score || (p.score === best.score && p.eaters > best.eaters)) best = { hand, cell, score: p.score, eaters: p.eaters };
+    }
+  }
+  return best ? { hand: best.hand, cell: best.cell } : null;
+}
 
 export function installDebug(): void {
   if (!debugEnabled) return;
@@ -44,6 +58,6 @@ export function installDebug(): void {
       mods: [...REG.mods.keys()],
     }),
     openHome: (s: typeof game.homeScreen) => (game.homeScreen = s),
-    bestChain: (): number[] => (game.run?.b ? (bestChain(game.run, 1500)?.path ?? []) : []),
+    bestPlace: (): { hand: number; cell: number } | null => bestPlace(game.run),
   };
 }

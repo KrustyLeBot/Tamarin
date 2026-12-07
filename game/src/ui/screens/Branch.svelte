@@ -1,9 +1,11 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { bossDef, kindDef, preview } from '../../core';
+  import { audio } from '../../audio';
+  import { placeError, previewDay, type Tile } from '../../core';
   import { game, type Anim } from '../../state/game.svelte';
   import Board from '../board/Board.svelte';
   import Fx from '../board/Fx.svelte';
+  import Hand from '../board/Hand.svelte';
   import type { HudApi, ScoreView } from '../board/hudapi';
   import { cancelSequence, makeControl, playEvents } from '../board/sequencer';
   import { reducedMotion } from '../feedback';
@@ -15,19 +17,16 @@
   import TotemRow from '../hud/TotemRow.svelte';
   import TotemSheet from '../hud/TotemSheet.svelte';
   import VergerSheet from '../hud/VergerSheet.svelte';
-  import { ext } from '../gameExt';
-  import { decentChain } from '../tutorial/chains';
   import { tuto } from '../tutorial/progress.svelte';
   import Tutorial from '../tutorial/Tutorial.svelte';
   import { useRun } from '../useRun';
-  import Art from '../components/Art.svelte';
-  import { fmt } from '../fmt';
 
   const rs = useRun((r) => r.phase === 'branch' || !!r.b);
   const run = $derived(rs.run);
   const b = $derived(run.b!);
 
   let boardC: Board;
+  let handC: Hand;
   let fxC: Fx;
   let topBar: TopBar;
   let quotaBar: QuotaBar;
@@ -36,30 +35,74 @@
   let stage: HTMLElement;
   let flashEl: HTMLElement;
 
-  let path = $state<number[]>([]);
-  let selection = $state<number[]>([]);
-  let mode = $state<'play' | 'toss' | 'item'>('play');
-  let itemIndex = -1;
-  let itemMax = $state(1);
+  // The player's choice for today: a card, then a cell (tap twice to confirm), or a rest.
+  let selHand = $state<number | null>(null);
+  let selCell = $state<number | null>(null);
+  let restArmed = $state(false);
+  let pick = $state<{ index: number; target: 'hand' | 'cells'; max: number; chosen: number[] } | null>(null);
   let sheet = $state<{ kind: 'totem'; slot: number } | { kind: 'item'; index: number } | { kind: 'verger' } | null>(null);
 
-  const score = $state<ScoreView>({ mode: 'idle', label: '', length: 0, pulpe: 0, zeste: 1, nectar: null });
+  const score = $state<ScoreView>({ mode: 'idle', label: '', eaters: 0, pulpe: 0, zeste: 1, nectar: null });
   let quotaOv = $state<number | null>(null);
   let noixOv = $state<number | null>(null);
-  let movesOv = $state<number | null>(null);
+  let daysOv = $state<number | null>(null);
+  let handOv = $state<Tile[] | null>(null);
+  let quiet = $state(false);
   let badges = $state<Record<number, string>>({});
   let hidden = $state<Record<number, boolean>>({});
 
-  const live = $derived.by((): ScoreView => {
-    if (path.length === 0) return { mode: 'idle', label: '', length: 0, pulpe: 0, zeste: 1, nectar: null };
-    const p = preview(run, path);
-    return { mode: 'live', label: p?.label ?? '', length: p?.length ?? path.length, pulpe: p?.pulpe ?? 0, zeste: p?.zeste ?? 1, nectar: p?.score ?? null };
-  });
-  const view = $derived<ScoreView>(game.anim || tuto.hold ? score : live);
   const busy = $derived(!!game.anim);
+  const handShown = $derived(handOv ?? b.hand);
+  const tile = $derived(!busy && selHand !== null ? (b.hand[selHand] ?? null) : null);
+
+  // ---------------------------------------------------------------- what the choice would do
+  const legal = $derived.by((): Set<number> => {
+    const set = new Set<number>();
+    if (busy) return set;
+    if (pick?.target === 'cells') {
+      b.fruits.forEach((_, i) => !b.rocks[i] && set.add(i));
+      return set;
+    }
+    if (!tile) return set;
+    for (let c = 0; c < b.fruits.length; c++) if (placeError(b, c, tile) === null) set.add(c);
+    return set;
+  });
+
+  // One preview per legal cell, once per selection: the badges.
+  const scores = $derived.by((): Record<number, number> => {
+    const out: Record<number, number> = {};
+    if (!tile || selHand === null || pick) return out;
+    for (const c of legal) out[c] = previewDay(run, selHand, c)?.score ?? 0;
+    return out;
+  });
+
+  const restPv = $derived(busy || run.phase !== 'branch' ? null : previewDay(run, null, null));
+  const choicePv = $derived(tile && selCell !== null && selHand !== null && !busy ? previewDay(run, selHand, selCell) : null);
+  const pv = $derived(choicePv ?? restPv);
+  const ghost = $derived(tile && selCell !== null && choicePv ? { tile, wait: choicePv.wait ?? 0 } : null);
+
+  const live = $derived.by((): { view: ScoreView; hint: string } => {
+    const idle: ScoreView = { mode: 'idle', label: '', eaters: 0, pulpe: 0, zeste: 1, nectar: null };
+    if (pick) return { view: idle, hint: pick.target === 'hand' ? 'Choisis le fruit de ta main' : 'Choisis une case de la clairière' };
+    const p = restArmed ? restPv : choicePv;
+    if (p && p.eaters > 0) return { view: { mode: 'live', label: p.label, eaters: p.eaters, pulpe: p.pulpe, zeste: p.zeste, nectar: p.score }, hint: '' };
+    if (restArmed) return { view: idle, hint: 'Se reposer : personne ne mange' };
+    if (choicePv) return { view: idle, hint: 'Personne ne mange aujourd’hui' };
+    if (tile) return { view: idle, hint: 'Touche une case pour y poser le fruit' };
+    return { view: idle, hint: 'Choisis un fruit de ta main' };
+  });
+  const view = $derived<ScoreView>(game.anim || tuto.hold ? score : live.view);
+
+  function clearChoice(): void {
+    selHand = null;
+    selCell = null;
+    restArmed = false;
+  }
 
   function resetOverrides(): void {
-    quotaOv = noixOv = movesOv = null;
+    quotaOv = noixOv = daysOv = null;
+    handOv = null;
+    quiet = false;
     badges = {};
     hidden = {};
     score.mode = 'idle';
@@ -78,7 +121,7 @@
       noixOv = n;
       topBar.bumpNoix();
     },
-    setMoves: (n) => (movesOv = n),
+    setDays: (n) => (daysOv = n),
     setBadge: (uid, t) => (badges[uid] = t),
     bumpTotem: (uid) => totemRow.card(uid)?.pulse(),
     hideTotem: (uid) => (hidden[uid] = true),
@@ -105,12 +148,25 @@
       if (reducedMotion()) return;
       flashEl.animate([{ opacity: 0 }, { opacity: 0.08 + 0.32 * a, offset: 0.2 }, { opacity: 0 }], { duration: 380 });
     },
+    cardRect: (id) => handC?.cardRect(id) ?? null,
+    takeCard: (id) => {
+      quiet = true;
+      handOv = (handOv ?? b.hand).filter((t) => t.id !== id);
+    },
+    clearHand: () => {
+      quiet = false;
+      handOv = [];
+    },
+    dealCards: (tiles) => {
+      quiet = false;
+      handOv = [...(handOv ?? b.hand), ...tiles];
+    },
   };
 
   let skipNow: (() => void) | null = null;
   let wasAnimating = false;
 
-  // Held numbers (tutorial step 2) are released once the tutorial lets go of them.
+  // Held numbers (tutorial) are released once the tutorial lets go of them.
   $effect(() => {
     if (!tuto.hold && !untrack(() => game.anim)) untrack(resetOverrides);
   });
@@ -155,73 +211,102 @@
   }
 
   // ---------------------------------------------------------------- player actions
-  function commit(p: number[]): void {
-    if (!game.dispatch({ a: 'chain', path: p })) boardC.fadeTrail();
+  function toggle(list: number[], v: number, max: number): number[] {
+    if (list.includes(v)) return list.filter((x) => x !== v);
+    if (list.length >= max) {
+      audio.sfx('invalid');
+      return list;
+    }
+    return [...list, v];
   }
 
-  function startToss(): void {
-    selection = [];
-    mode = 'toss';
+  function tapCard(i: number): void {
+    if (busy) return;
+    audio.sfx('click');
+    if (pick?.target === 'hand') {
+      pick.chosen = toggle(pick.chosen, i, pick.max);
+      return;
+    }
+    restArmed = false;
+    if (selHand === i) return clearChoice();
+    selHand = i;
+    const t = b.hand[i];
+    if (selCell !== null && t && placeError(b, selCell, t)) selCell = null;
   }
 
-  function cancelMode(): void {
-    mode = 'play';
-    selection = [];
-    itemIndex = -1;
+  function tapCell(cell: number): void {
+    if (busy) return;
+    if (pick?.target === 'cells') {
+      audio.sfx('click');
+      pick.chosen = toggle(pick.chosen, cell, pick.max);
+      return;
+    }
+    if (selHand === null) {
+      restArmed = false;
+      return;
+    }
+    if (!legal.has(cell)) return;
+    if (selCell === cell) {
+      const hand = selHand;
+      clearChoice();
+      game.dispatch({ a: 'place', hand, cell });
+      return;
+    }
+    audio.sfx('click');
+    selCell = cell;
   }
 
-  function confirmMode(): void {
-    const cells = selection;
-    const ok = mode === 'toss' ? game.dispatch({ a: 'toss', cells }) : game.dispatch({ a: 'item', index: itemIndex, use: { cells } });
-    if (ok) cancelMode();
+  function tapRest(): void {
+    if (busy) return;
+    if (restArmed) {
+      clearChoice();
+      game.dispatch({ a: 'rest' });
+      return;
+    }
+    audio.sfx('click');
+    selHand = null;
+    selCell = null;
+    restArmed = true;
   }
 
-  function startTiles(index: number, max: number): void {
-    itemIndex = index;
-    itemMax = max;
-    selection = [];
-    mode = 'item';
+  function toss(): void {
+    clearChoice();
+    game.dispatch({ a: 'toss' });
+  }
+
+  function startPick(index: number, target: 'hand' | 'cells', max: number): void {
+    clearChoice();
+    pick = { index, target, max, chosen: [] };
+  }
+
+  function cancelPick(): void {
+    pick = null;
+  }
+
+  function confirmPick(): void {
+    if (!pick) return;
+    const { index, target, chosen } = pick;
+    if (game.dispatch({ a: 'item', index, use: target === 'hand' ? { hand: chosen } : { cells: chosen } })) pick = null;
   }
 
   $effect(() => {
-    // The board went away (new phase): leave any selection mode.
-    if (game.view?.phase !== 'branch') untrack(cancelMode);
+    // The branch went away (new phase): leave any selection.
+    if (game.view?.phase !== 'branch') {
+      untrack(() => {
+        clearChoice();
+        pick = null;
+      });
+    }
   });
 
-  const boss = $derived(b.boss ? bossDef(b.boss) : null);
   const muted = $derived<Record<number, boolean>>(b.boss === 'hurleur' && typeof b.bossData.mute === 'number' && b.bossData.mute >= 0 ? { [b.bossData.mute]: true } : {});
-  const mutedKind = $derived(b.boss === 'toucan' ? String(b.bossData.kind ?? '') : '');
-  const bossHint = $derived(b.boss === 'jaguar' ? 'jaguar' : b.boss === 'anaconda' ? 'anaconda' : '');
-  const lastScore = $derived(b.last?.score ?? 0);
-
-  // ---------------------------------------------------------------- idle hint
-  let idleTimer = 0;
-  function armIdle(): void {
-    clearTimeout(idleTimer);
-    if ((ext.profile?.stats?.wins ?? 0) > 0) return;
-    idleTimer = window.setTimeout(() => {
-      if (game.anim || tuto.active || path.length || mode !== 'play' || sheet || game.pauseOpen || game.view?.phase !== 'branch') return armIdle();
-      const cells = decentChain(game.view!);
-      if (cells) boardC.shimmer(cells);
-      armIdle();
-    }, 8000);
-  }
-  $effect(() => {
-    void game.view?.stats.chains;
-    void path.length;
-    void mode;
-    armIdle();
-    return () => clearTimeout(idleTimer);
-  });
-
-  const maxSelect = $derived(mode === 'toss' ? b.rules.tossSize : itemMax);
 </script>
 
 <div class="stage" bind:this={stage} onpointerdowncapture={skip}>
   <div class="hudtop">
     <TopBar bind:this={topBar} etage={run.etage} branch={run.branch} endless={run.endless} noix={noixOv ?? run.noix} onmenu={() => (game.pauseOpen = true)} />
-    <QuotaBar bind:this={quotaBar} {run} score={quotaOv ?? b.score} />
-    <ScoreLine bind:this={scoreLine} {view} minChain={b.rules.minChain} {bossHint} />
+    <QuotaBar bind:this={quotaBar} {run} score={quotaOv ?? b.score} days={daysOv ?? b.daysLeft} />
+    <ScoreLine bind:this={scoreLine} {view} hint={live.hint} />
     <TotemRow
       bind:this={totemRow}
       {run}
@@ -234,46 +319,42 @@
     />
   </div>
 
-  <div class="band" aria-live="polite">
-    {#if b.boss === 'braconnier' && b.last}
-      <span class="chip bad"><Art name={kindDef(b.last.kind).art} size={20} /><s>{kindDef(b.last.kind).name}</s> interdit ce coup</span>
-    {:else if b.boss === 'braconnier'}
-      <span class="chip bad">Pas deux fois le même fruit</span>
-    {:else if b.boss === 'toucan' && mutedKind}
-      <span class="chip bad"><Art name={kindDef(mutedKind as never).art} size={20} />{kindDef(mutedKind as never).name} : sans Pulpe ni effet</span>
-    {:else if b.boss === 'hurleur'}
-      <span class="chip bad">{Object.keys(muted).length ? 'Un totem est muet ce coup' : 'Aucun totem muet'}</span>
-    {:else if b.last}
-      <span class="chip">Dernière <b class="num">{fmt(lastScore)}</b></span><span class="chip">Meilleure <b class="num gold">{fmt(b.best)}</b></span>
-    {:else}
-      <span class="chip dim">Meilleure chaîne de la branche : <b class="num">{fmt(b.best)}</b></span>
-    {/if}
-  </div>
-
   <div class="boardslot">
     <Board
       bind:this={boardC}
       {run}
-      mode={mode === 'play' ? 'play' : 'select'}
-      disabled={busy}
-      bind:path
-      bind:selection
-      {maxSelect}
-      {mutedKind}
-      oncommit={commit}
+      {legal}
+      {scores}
+      chosen={selCell}
+      picked={pick?.target === 'cells' ? pick.chosen : []}
+      {ghost}
+      intents={busy ? [] : (pv?.intents ?? [])}
+      hunts={busy ? [] : (pv?.hunts ?? [])}
+      oncell={tapCell}
     />
   </div>
 
+  <Hand
+    bind:this={handC}
+    {run}
+    tiles={handShown}
+    selected={pick ? null : selHand}
+    picks={pick?.target === 'hand' ? pick.chosen : []}
+    disabled={busy}
+    {quiet}
+    ontap={tapCard}
+  />
+
   <BottomBar
     {run}
-    moves={movesOv ?? b.movesLeft}
-    {mode}
-    selCount={selection.length}
-    selMax={maxSelect}
+    tossesLeft={b.tossesLeft}
+    {restArmed}
+    picking={pick ? { count: pick.chosen.length, max: pick.max, label: 'Utiliser' } : null}
     disabled={busy}
-    onToss={startToss}
-    onConfirm={confirmMode}
-    onCancel={cancelMode}
+    onToss={toss}
+    onRest={tapRest}
+    onConfirm={confirmPick}
+    onCancel={cancelPick}
     onItem={(index) => (sheet = { kind: 'item', index })}
     onVerger={() => (sheet = { kind: 'verger' })}
   />
@@ -288,7 +369,7 @@
   <TotemSheet {run} slot={s.slot} onclose={() => (sheet = null)} canSell={!busy} />
 {:else if sheet?.kind === 'item'}
   {@const s = sheet}
-  <ItemSheet {run} index={s.index} onclose={() => (sheet = null)} ontiles={startTiles} />
+  <ItemSheet {run} index={s.index} onclose={() => (sheet = null)} onpick={startPick} />
 {:else if sheet?.kind === 'verger'}
   <VergerSheet {run} onclose={() => (sheet = null)} />
 {/if}
@@ -296,13 +377,6 @@
 <style>
   .stage { position: absolute; inset: 0; display: flex; flex-direction: column; padding-top: max(var(--safe-top), 4px); }
   .hudtop { flex: none; display: flex; flex-direction: column; gap: 4px; }
-  .band { flex: none; display: flex; justify-content: center; gap: 8px; min-height: 26px; align-items: center; }
-  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 11px; border-radius: 999px; background: rgba(8, 24, 16, 0.6); box-shadow: inset 0 0 0 1.5px var(--panel-line); font-size: 13px; font-weight: 800; color: var(--ink-dim); white-space: nowrap; }
-  .chip .gold { color: var(--gold); }
-  .chip.dim { font-weight: 700; color: var(--ink-faint); }
-  .chip.bad { background: rgba(90, 24, 34, 0.75); box-shadow: inset 0 0 0 1.5px rgba(255, 90, 106, 0.6); color: #ffd3d8; animation: chipin 0.3s var(--ease-out); }
-  .chip s { text-decoration-thickness: 2px; text-decoration-color: #ff5a6a; }
-  @keyframes chipin { from { transform: scale(0.8); opacity: 0; } }
-  .boardslot { flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; padding-bottom: 6px; }
+  .boardslot { flex: 1; min-height: 0; padding: 0 8px 8px; }
   .flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle at 50% 30%, #fff6cf, #ffc94a 55%, transparent 80%); z-index: 40; }
 </style>

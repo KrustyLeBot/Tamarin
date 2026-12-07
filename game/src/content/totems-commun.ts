@@ -1,151 +1,111 @@
-import { boardCells, editTile } from '../core/ops';
-import { pick } from '../core/rng';
 import type { TotemDef } from '../core/types';
-import { num } from './totem-kit';
+import { centerDist, num, onRim, rocksAround } from './totem-kit';
 
 export const COMMUNS: TotemDef[] = [
+  // Flat
   {
     id: 'gourmand', name: 'Gourmand', rarity: 'commun', cost: 4, art: 'face_savoring_food',
-    desc: '**+4 Zeste**.',
-    onScore: () => ({ zeste: 4 }),
+    desc: '**+2 Zeste** à chaque festin.',
+    onFeast: () => ({ zeste: 2 }),
   },
   {
     id: 'pressoir', name: 'Pressoir', rarity: 'commun', cost: 4, art: 'cup_with_straw',
-    desc: '**+40 Pulpe**.',
-    onScore: () => ({ pulpe: 40 }),
+    desc: '**+20 Pulpe** à chaque festin.',
+    onFeast: () => ({ pulpe: 20 }),
+  },
+  // One kind
+  {
+    id: 'regime', name: 'Régime doré', rarity: 'commun', cost: 4, art: 'banana', kind: 'banane',
+    desc: 'Chaque **banane** mangée : **+2 Zeste**.',
+    onFruit: (_c, e) => (e.tile.kind === 'banane' ? { zeste: 2 } : undefined),
   },
   {
-    id: 'regime', name: 'Régime doré', rarity: 'commun', cost: 5, art: 'banana', kind: 'banane',
-    desc: 'Chaque **banane** cueillie : **+1 Zeste**.',
-    onTile: (_c, tile) => (tile.kind === 'banane' ? { zeste: 1 } : undefined),
+    id: 'confiture', name: 'Confiture', rarity: 'commun', cost: 4, art: 'jar', kind: 'fraise',
+    desc: 'Chaque **fraise** mangée : **+10 Pulpe**.',
+    onFruit: (_c, e) => (e.tile.kind === 'fraise' ? { pulpe: 10 } : undefined),
   },
   {
-    id: 'confiture', name: 'Confiture', rarity: 'commun', cost: 5, art: 'jar', kind: 'fraise',
-    desc: 'Chaque **fraise** cueillie : **+12 Pulpe**.',
-    onTile: (_c, tile) => (tile.kind === 'fraise' ? { pulpe: 12 } : undefined),
+    id: 'vendange', name: 'Vendange', rarity: 'commun', cost: 4, art: 'wine_glass', kind: 'raisin',
+    desc: 'Chaque **raisin** mangé : **+2 Zeste**.',
+    onFruit: (_c, e) => (e.tile.kind === 'raisin' ? { zeste: 2 } : undefined),
   },
   {
-    id: 'vendange', name: 'Vendange', rarity: 'commun', cost: 5, art: 'wine_glass', kind: 'raisin',
-    desc: 'Chaque **raisin** cueilli : **+1 Zeste**.',
-    onTile: (_c, tile) => (tile.kind === 'raisin' ? { zeste: 1 } : undefined),
+    id: 'duvet', name: 'Duvet', rarity: 'commun', cost: 4, art: 'teddy_bear', kind: 'kiwi',
+    desc: 'Chaque **kiwi** mangé : **+12 Pulpe**.',
+    onFruit: (_c, e) => (e.tile.kind === 'kiwi' ? { pulpe: 12 } : undefined),
   },
+  // Size of the festin
   {
-    id: 'duvet', name: 'Duvet', rarity: 'commun', cost: 5, art: 'teddy_bear', kind: 'kiwi',
-    desc: 'Chaque **kiwi** cueilli : **+12 Pulpe**.',
-    onTile: (_c, tile) => (tile.kind === 'kiwi' ? { pulpe: 12 } : undefined),
-  },
-  {
-    id: 'tarte', name: 'Tarte', rarity: 'commun', cost: 5, art: 'pie', kind: 'myrtille',
-    desc: 'Chaque **myrtille** cueillie : **+1 Zeste**.',
-    onTile: (_c, tile) => (tile.kind === 'myrtille' ? { zeste: 1 } : undefined),
-  },
-  {
-    id: 'petit_creux', name: 'Petit creux', rarity: 'commun', cost: 4, art: 'pinching_hand',
-    desc: 'Chaîne de **3 fruits exactement** : **+10 Zeste**.',
-    onScore: (c) => (c.length === 3 ? { zeste: 10 } : undefined),
+    id: 'appetit', name: 'Appétit d’oiseau', rarity: 'commun', cost: 3, art: 'pinching_hand',
+    desc: 'Festin de **2 mangeurs exactement** : **+3 Zeste**.',
+    onFeast: (c) => (c.eaters === 2 ? { zeste: 3 } : undefined),
   },
   {
     id: 'grande_faim', name: 'Grande faim', rarity: 'commun', cost: 4, art: 'fork_and_knife_with_plate',
-    desc: 'Chaîne de **6 fruits ou plus** : **+8 Zeste**.',
-    onScore: (c) => (c.length >= 6 ? { zeste: 8 } : undefined),
+    desc: 'Festin de **3 mangeurs ou plus** : **+4 Zeste**.',
+    unlock: 'feast_3',
+    onFeast: (c) => (c.eaters >= 3 ? { zeste: 4 } : undefined),
   },
-  {
-    id: 'zigzag', name: 'Zigzag', rarity: 'commun', cost: 4, art: 'high_voltage',
-    desc: '**+2 Zeste** par **virage** de la chaîne.',
-    onScore: (c) => ({ zeste: 2 * c.shape.turns }),
-  },
-  {
-    id: 'diagonale', name: 'Diagonale du fou', rarity: 'commun', cost: 4, art: 'chess_pawn',
-    desc: '**+15 Pulpe** par lien **en diagonale**.',
-    onScore: (c) => ({ pulpe: 15 * c.shape.diagSteps }),
-  },
-  {
-    id: 'equerre', name: 'Équerre', rarity: 'commun', cost: 4, art: 'triangular_ruler',
-    desc: 'Aucun lien en diagonale dans la chaîne : **+7 Zeste**.',
-    onScore: (c) => (c.shape.diagSteps === 0 ? { zeste: 7 } : undefined),
-  },
-  {
-    id: 'vertige', name: 'Vertige', rarity: 'commun', cost: 4, art: 'dizzy',
-    desc: 'Chaque fruit de la **rangée du haut** : **+25 Pulpe**.',
-    onTile: (c, _tile, index) => (c.path[index] < c.rules.cols ? { pulpe: 25 } : undefined),
-  },
-  {
-    id: 'racines', name: 'Racines', rarity: 'commun', cost: 4, art: 'carrot',
-    desc: 'Chaque fruit de la **rangée du bas** : **+2 Zeste**.',
-    onTile: (c, _tile, index) => (c.path[index] >= (c.rules.rows - 1) * c.rules.cols ? { zeste: 2 } : undefined),
-  },
+  // Timing
   {
     id: 'leve_tot', name: 'Lève-tôt', rarity: 'commun', cost: 4, art: 'sunrise',
-    desc: '**Première Cueillette** de la branche : **+15 Zeste**.',
-    onScore: (c) => (c.isFirst ? { zeste: 15 } : undefined),
+    desc: 'Pendant les **3 premiers jours** de la branche : **+3 Zeste**.',
+    onFeast: (c) => (c.day < 3 ? { zeste: 3 } : undefined),
   },
   {
-    id: 'econome', name: 'Économe', rarity: 'commun', cost: 4, art: 'abacus',
-    desc: '**+3 Zeste** par **Balancer** restant.',
-    onScore: (c) => ({ zeste: 3 * c.tossesLeft }),
+    id: 'sablier', name: 'Sablier', rarity: 'commun', cost: 4, art: 'hourglass_not_done',
+    desc: '**Dernier jour** de la branche : **+6 Zeste**.',
+    unlock: 'last_gasp',
+    onFeast: (c) => (c.isLast ? { zeste: 6 } : undefined),
   },
   {
-    id: 'nerveux', name: 'Nerveux', rarity: 'commun', cost: 4, art: 'anxious_face_with_sweat',
-    desc: '**+30 Pulpe** par **Balancer** utilisé dans cette branche.',
-    onScore: (c) => ({ pulpe: 30 * c.tossesUsed }),
+    id: 'sieste', name: 'Sieste', rarity: 'commun', cost: 4, art: 'bed',
+    desc: 'Festin d’un jour de **repos** : **+25 Pulpe** et **+3 Zeste**.',
+    unlock: 'rest_feast',
+    onFeast: (c) => (c.placed === null ? { pulpe: 25, zeste: 3 } : undefined),
+  },
+  // Space
+  {
+    id: 'cailloux', name: 'Cailloux', rarity: 'commun', cost: 4, art: 'rock',
+    desc: 'Chaque fruit mangé : **+10 Pulpe** par **rocher** voisin.',
+    onFruit: (c, e) => {
+      const n = rocksAround(c, e.cell);
+      return n ? { pulpe: 10 * n } : undefined;
+    },
   },
   {
-    id: 'tirelire', name: 'Tirelire', rarity: 'commun', cost: 5, art: 'peanuts',
-    desc: '**+1 Zeste** par **3 noix** possédées. (Actuellement **+{n}**.)',
-    vars: (_inst, run) => ({ n: Math.floor(run.noix / 3) }),
-    badge: (_inst, run) => `+${Math.floor(run.noix / 3)}`,
-    onScore: (c) => ({ zeste: Math.floor(c.run.noix / 3) }),
+    id: 'lisiere', name: 'Lisière', rarity: 'commun', cost: 4, art: 'evergreen_tree',
+    desc: 'Chaque fruit mangé sur la **lisière** de la clairière : **+2 Zeste**.',
+    unlock: 'rim_feast',
+    onFruit: (c, e) => (onRim(c, e.cell) ? { zeste: 2 } : undefined),
   },
   {
-    id: 'glaneur', name: 'Glaneur', rarity: 'commun', cost: 5, art: 'sheaf_of_rice',
-    desc: 'Chaîne de **5 fruits ou plus** : **+1 noix**.',
-    onScore: (c) => (c.length >= 5 ? { noix: 1 } : undefined),
+    id: 'coeur', name: 'Cœur de clairière', rarity: 'commun', cost: 4, art: 'bullseye',
+    desc: 'Chaque fruit mangé à **1 case du centre** ou moins : **+15 Pulpe**.',
+    onFruit: (c, e) => (centerDist(c, e.cell) <= 1 ? { pulpe: 15 } : undefined),
   },
+  // Economy
   {
-    id: 'radin', name: 'Radin', rarity: 'commun', cost: 5, art: 'money_bag',
-    desc: '**+3 noix** à la fin de chaque branche.',
-    onBranchEnd: () => ({ noix: 3 }),
-  },
-  {
-    id: 'balancoire', name: 'Balançoire', rarity: 'commun', cost: 5, art: 'playground_slide',
-    desc: '**+1 Balancer** par branche.',
-    rules: (r) => { r.tosses += 1; },
-  },
-  {
-    id: 'parasite', name: 'Parasite', rarity: 'commun', cost: 4, art: 'mosquito',
-    desc: '**+{z} Zeste**. Perd **2 Zeste** à la fin de chaque branche et **disparaît** à 0.',
-    init: () => ({ z: 14 }),
-    vars: (inst) => ({ z: num(inst, 'z') }),
-    badge: (inst) => `+${num(inst, 'z')}`,
-    onScore: (_c, inst) => ({ zeste: num(inst, 'z') }),
+    id: 'tirelire', name: 'Tirelire', rarity: 'commun', cost: 4, art: 'money_bag',
+    desc: 'Chaque branche franchie : **+1 noix**, et **2 noix** de plus mises de côté : vendue, la tirelire les rend. (Compteur : **{n}** noix.)',
+    init: () => ({ n: 0 }),
+    vars: (inst) => ({ n: num(inst, 'n') }),
+    badge: (inst) => `${num(inst, 'n')}`,
     onBranchEnd: (_run, inst) => {
-      inst.data.z = num(inst, 'z') - 2;
-      return num(inst, 'z') <= 0 ? { destroy: true } : { changed: true };
+      inst.data.n = num(inst, 'n') + 2;
+      return { noix: 1, changed: true };
     },
+    sellValue: (inst) => 2 + num(inst, 'n'),
   },
   {
-    id: 'jardinier', name: 'Jardinier', rarity: 'commun', cost: 5, art: 'tulip',
-    desc: 'Au début de chaque branche, un fruit du plateau devient **Juteux** pour toujours.',
-    onBranchStart: (run, _inst, rand) => {
-      const b = run.b!;
-      const plain = boardCells(b, (t) => !t.mod);
-      if (plain.length === 0) return;
-      editTile(run, b.board[pick(rand, plain)]!.id, (t) => { t.mod = 'juteux'; });
-    },
+    id: 'recycleur', name: 'Recycleur', rarity: 'commun', cost: 3, art: 'recycling_symbol',
+    desc: 'Chaque **Balancer** utilisé : **+1 noix**.',
+    unlock: 'balancer_30',
+    onToss: () => ({ noix: 1 }),
   },
   {
-    id: 'sprint', name: 'Sprint', rarity: 'commun', cost: 4, art: 'rocket',
-    desc: '**+3 Zeste** par **Cueillette restante** après celle-ci.',
-    onScore: (c) => ({ zeste: 3 * (c.movesLeft - 1) }),
-  },
-  {
-    id: 'grand_ecart', name: 'Grand écart', rarity: 'commun', cost: 4, art: 'butterfly',
-    desc: 'Chaîne qui touche le bord **gauche** et le bord **droit** : **+12 Zeste**.',
-    onScore: (c) => (c.shape.touchesLeft && c.shape.touchesRight ? { zeste: 12 } : undefined),
-  },
-  {
-    id: 'collier', name: 'Collier', rarity: 'commun', cost: 5, art: 'prayer_beads',
-    desc: 'Chaque **fruit spécial** de la chaîne : **+20 Pulpe**.',
-    onTile: (_c, tile) => (tile.mod ? { pulpe: 20 } : undefined),
+    id: 'cueilleur', name: 'Cueilleur', rarity: 'commun', cost: 4, art: 'chestnut',
+    desc: 'Chaque festin de **3 mangeurs ou plus** rapporte **1 noix**.',
+    onFeast: (c) => (c.eaters >= 3 ? { noix: 1 } : undefined),
   },
 ];

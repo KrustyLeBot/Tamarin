@@ -1,47 +1,45 @@
 // Every tuning number of the game in one place; the simulator (sim/) is what justifies them.
 import type { Rarity, Rules } from './types';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export const BASE_RULES: Rules = {
-  cols: 6,
-  rows: 6,
-  moves: 5,
-  tosses: 3,
-  tossSize: 5,
-  minChain: 3,
-  diagonals: true,
-  jumps: 0,
-  extraLength: 0,
+  radius: 3,
+  days: 10,
+  tosses: 2,
+  hand: 3,
+  sight: 2,
+  troupe: 3,
+  rocks: 4,
+  ripen: 0,
 };
 
-export const TILES_PER_KIND = 10;
+export const TILES_PER_KIND = 5;
 export const START_NOIX = 4;
 export const TOTEM_SLOTS = 5;
 export const ITEM_SLOTS = 2;
 export const ETAGES = 8;
 
-/** Pulpe of one tile at kind level 1, and what each further level adds. */
-export const TILE_PULPE = 5;
-export const LEVEL_TILE_PULPE = 4;
-export const LEVEL_ZESTE = 1;
+/** Pulpe each kind level past the first adds to every fruit of that kind. */
+export const LEVEL_PULPE = 6;
 
-/** Base of a chain from its scoring length. */
-export const lengthPulpe = (length: number): number => 10 * (length - 2);
-export const lengthZeste = (length: number): number => length - 2;
+/** Zeste of a festin by number of eaters (index = eaters); past the table, +3 per extra eater. */
+const FESTIN_ZESTE = [0, 1, 2, 4, 7, 10];
+export const festinZeste = (eaters: number): number =>
+  eaters < FESTIN_ZESTE.length ? FESTIN_ZESTE[eaters] : FESTIN_ZESTE[FESTIN_ZESTE.length - 1] + 3 * (eaters - FESTIN_ZESTE.length + 1);
+/** Extra Zeste when every eater had the same kind (2 eaters or more). */
+export const SAME_KIND_ZESTE = 1;
 
-export function chainLabel(length: number): string {
-  if (length >= 20) return 'Bombance';
-  if (length >= 14) return 'Banquet';
-  if (length >= 10) return 'Festin';
-  if (length >= 7) return 'Panier';
-  if (length >= 5) return 'Brassée';
-  if (length >= 4) return 'Poignée';
-  return 'Bouchée';
+export function festinLabel(eaters: number): string {
+  if (eaters >= 5) return 'Bombance';
+  if (eaters >= 4) return 'Banquet';
+  if (eaters >= 3) return 'Grand festin';
+  if (eaters >= 2) return 'Festin';
+  return 'Grignotage';
 }
 
-const ETAGE_QUOTA = [300, 800, 2000, 5000, 11000, 20000, 35000, 50000];
-const BRANCH_MULT = [1, 1.5, 2];
+const ETAGE_QUOTA = [100, 220, 450, 900, 1700, 3200, 5800, 10000];
+const BRANCH_MULT = [1, 1.2, 1.5];
 
 export function quotaFor(etage: number, branch: number, mult: number): number {
   const base =
@@ -60,7 +58,7 @@ export function roundNice(n: number): number {
 }
 
 export const BRANCH_REWARD = [3, 4, 6];
-export const NOIX_PER_MOVE_LEFT = 1;
+export const NOIX_PER_DAY_LEFT = 1;
 export const INTEREST_STEP = 5;
 export const INTEREST_CAP = 5;
 export const REROLL_BASE = 4;

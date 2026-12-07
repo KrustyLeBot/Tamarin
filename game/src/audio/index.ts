@@ -24,7 +24,13 @@ export type Sfx =
   | 'levelUp'
   | 'unlock'
   | 'click'
-  | 'error';
+  | 'error'
+  | 'place' // a fruit lands on the clearing
+  | 'hop' // a tamarin jumps; `step` = its rank in the troupe
+  | 'crunch' // a fruit is eaten
+  | 'ice' // a tamarin is frozen
+  | 'prowl' // a hunter steps closer
+  | 'ripen'; // fruits become ripe
 
 export type Music = 'menu' | 'run' | 'boss' | 'shop' | null;
 

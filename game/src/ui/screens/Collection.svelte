@@ -40,11 +40,12 @@
   const rows = $derived<[string, string][]>([
     ['Expéditions terminées', fmt(p.stats.runs)],
     ['Ascensions gagnées', `${fmt(p.stats.wins)} (${winRate})`],
-    ['Meilleure chaîne', `${fmt(p.stats.bestChain)} nectar`],
-    ['Plus longue chaîne', `${p.stats.longestChain} fruits`],
+    ['Meilleur festin', `${fmt(p.stats.bestFeast)} nectar`],
+    ['Plus grand festin', `${p.stats.mostEaters} mangeurs`],
     ['Étage le plus haut', String(p.stats.highestEtage)],
     ['Étage max. en mode infini', p.stats.endlessEtage ? String(p.stats.endlessEtage) : '—'],
-    ['Chaînes jouées', fmt(p.stats.chains)],
+    ['Festins', fmt(p.stats.feasts)],
+    ['Fruits mangés', fmt(p.stats.fruitsEaten)],
     ['Branches franchies', fmt(p.stats.branchesWon)],
     ['Prédateurs repoussés', fmt(p.stats.bossesBeaten)],
     ['Noix récoltées', fmt(p.stats.noixEarned)],
@@ -117,7 +118,7 @@
                 </div>
                 <div class="hr">
                   <span class="res" class:won={h.won}>{h.won ? 'Victoire' : `Étage ${h.etage}`}</span>
-                  <small class="num">{fmt(h.bestChain)}</small>
+                  <small class="num">{fmt(h.bestFeast)}</small>
                 </div>
               </div>
             {/each}

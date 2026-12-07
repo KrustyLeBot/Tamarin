@@ -1,194 +1,283 @@
 import { describe, expect, it } from 'vitest';
-import { act, resolveRules, validatePath, type RunState } from '../src/core';
-import { bestChain } from '../sim/bot';
-import { ALL_B, base, boardFrom, cell, chain, easyQuota, expectConsistent, expectScore, hugeQuota, line, score, start } from './content-kit';
+import { act, hex, REG, type GameEvent, type RunState } from '../src/core';
+import { cellOf, expectConsistent, feast, place, rest, scene, start, type Scene } from './content-kit';
 
-const b3 = base(3);
-const b4 = base(4);
-const b5 = base(5);
-const locked = (run: RunState): number => run.b!.board.filter((t) => t?.locked).length;
-const rotten = (run: RunState): number => run.b!.board.filter((t) => t?.rotten).length;
+const covered = new Set<string>();
+const cover = (...ids: string[]): void => ids.forEach((id) => covered.add(id));
 
-/** Plays n greedy chains on the real board, with the quota out of reach. */
-function play(run: RunState, n: number): RunState {
-  hugeQuota(run);
-  for (let i = 0; i < n; i++) run = act(run, { a: 'chain', path: bestChain(run, 500)!.path }).run;
-  return run;
-}
+const withBoss = (boss: string, scn: Scene = {}, opts: Parameters<typeof scene>[1] = {}): RunState => scene(scn, { boss, ...opts });
+const acts = (events: GameEvent[], boss: string, what: string) =>
+  events.filter((e): e is Extract<GameEvent, { t: 'bossAct' }> => e.t === 'bossAct' && e.boss === boss && e.what === what);
 
-describe('predators', () => {
-  it('ocelot forbids diagonal links', () => {
-    const run = start({ boss: 'ocelot' });
-    boardFrom(run, ALL_B);
-    expect(run.b!.rules.diagonals).toBe(false);
-    expect(validatePath(run, line(2, 0, 3))).toBeNull();
-    expect(validatePath(run, [cell(1, 1), cell(2, 2), cell(3, 3)])).not.toBeNull();
-  });
-
-  it('toucan mutes the most common kind: no tile Pulpe', () => {
-    const run = start({ boss: 'toucan', totems: ['regime'] });
-    expect(run.b!.bossData.kind).toBe('banane');
-    boardFrom(run, ['bbbfff', ...ALL_B.slice(1)]);
-    // Tiles still count for the length, but give nothing, not even the totem's per-tile effect.
-    expectScore(run, line(0, 0, 3), 10, 1);
-    expectScore(run, line(0, 3, 3), b3.p, 1);
-  });
-
-  it('fourmis rots 2 fruits after each Cueillette, and rotten fruits cannot be linked', () => {
-    let run = start({ boss: 'fourmis' });
-    hugeQuota(run);
-    boardFrom(run, ALL_B);
-    const out = chain(run, line(2, 0, 3));
-    run = out.run;
-    expect(rotten(run)).toBe(2);
-    expect(out.events.some((e) => e.t === 'bossAct' && e.what === 'rot' && e.cells.length === 2)).toBe(true);
-    const cellRot = run.b!.board.findIndex((t) => t?.rotten);
-    expect(validatePath(run, [cellRot, ...[cellRot + 1, cellRot + 2]])).not.toBeNull();
-    expectConsistent(run);
-  });
-
-  it('caiman locks the bottom row against chains and Balancers', () => {
-    const run = start({ boss: 'caiman' });
-    expect(run.b!.board.slice(30).every((t) => t!.locked)).toBe(true);
-    expect(locked(run)).toBe(6);
-    boardFrom(run, ALL_B);
-    expect(validatePath(run, line(5, 0, 3))).not.toBeNull();
-    expect(validatePath(run, line(4, 0, 3))).toBeNull();
-    const again = act(start({ boss: 'caiman' }), { a: 'toss', cells: [0] }).run;
-    expect(locked(again)).toBe(6);
-    expect(() => act(start({ boss: 'caiman' }), { a: 'toss', cells: [31] })).toThrow();
-  });
-
-  it('harpie removes a Cueillette', () => {
-    expect(start({ boss: 'harpie' }).b!.movesLeft).toBe(4);
-  });
-
-  it('anaconda halves the Zeste of short chains', () => {
-    const run = start({ boss: 'anaconda', totems: ['gourmand'] });
-    boardFrom(run, ALL_B);
-    expectScore(run, line(2, 0, 4), b4.p, (b4.z + 4) * 0.5);
-    expectScore(run, line(2, 0, 5), b5.p, b5.z + 4);
-  });
-
-  it('paresseux takes the Balancers away, even a totem’s', () => {
-    const run = start({ boss: 'paresseux', totems: ['balancoire'] });
-    expect(run.b!.tossesLeft).toBe(0);
-    expect(() => act(run, { a: 'toss', cells: [0] })).toThrow();
-  });
-
-  it('hurleur silences the announced totem only', () => {
-    const run = start({ boss: 'hurleur', totems: ['gourmand', 'pressoir'] });
-    expect(run.totems.map((t) => t.uid)).toContain(run.b!.bossData.mute);
-    boardFrom(run, ALL_B);
-    run.b!.bossData.mute = run.totems[0].uid;
-    expectScore(run, line(2, 0, 3), b3.p + 40, 1);
-    run.b!.bossData.mute = run.totems[1].uid;
-    expectScore(run, line(2, 0, 3), b3.p, 5);
-    const next = play(start({ boss: 'hurleur', totems: ['gourmand', 'pressoir'] }), 1);
-    expect(next.totems.map((t) => t.uid)).toContain(next.b!.bossData.mute);
-  });
-
-  it('hurleur with no totem mutes nobody', () => {
-    expect(start({ boss: 'hurleur' }).b!.bossData.mute).toBe(-1);
-  });
-
-  it('chauve-souris cancels fruit mods', () => {
-    const run = start({ boss: 'chauve_souris' });
-    boardFrom(run, ALL_B, { [cell(2, 0)]: 'juteux', [cell(2, 1)]: 'epice' });
-    expectScore(run, line(2, 0, 3), b3.p, b3.z);
-    expect(score(run, line(2, 0, 3)).noix).toBe(0);
-  });
-
-  it('pécari shrinks the board to 5×5', () => {
-    const run = start({ boss: 'pecari' });
-    expect(run.b!.board).toHaveLength(25);
-    expect(run.b!.board.every(Boolean)).toBe(true);
-    expect(resolveRules(run, 'pecari').cols).toBe(5);
-  });
-
-  it('mygale keeps 5 fruits locked and moves the web after each Cueillette', () => {
-    let run = start({ boss: 'mygale' });
-    expect(locked(run)).toBe(5);
-    const web = run.b!.board.map((t) => !!t?.locked);
-    run = play(run, 1);
-    expect(locked(run)).toBe(5);
-    expect(run.b!.board.map((t) => !!t?.locked)).not.toEqual(web);
-    expectConsistent(run);
-  });
-
-  it('dendrobate removes the first fruit of each chain from the verger', () => {
-    const run = start({ boss: 'grenouille' });
-    hugeQuota(run);
-    boardFrom(run, ALL_B);
-    const firstId = run.b!.board[cell(2, 0)]!.id;
-    const size = run.deck.length;
-    const next = chain(run, line(2, 0, 3)).run;
-    expect(next.deck).toHaveLength(size - 1);
-    expect(next.deck.some((t) => t.id === firstId)).toBe(false);
-    expectConsistent(next);
-  });
-
-  it('jaguar halves a chain shorter than the previous one', () => {
-    const run = start({ boss: 'jaguar' });
-    boardFrom(run, ALL_B);
-    expectScore(run, line(2, 0, 3), b3.p, 1);
-    run.b!.last = { kind: 'banane', count: 4, length: 4, score: 1 };
-    expect(score(run, line(2, 0, 3)).score).toBe(Math.floor(b3.p / 2));
-    expect(score(run, line(2, 0, 4)).score).toBe(b4.p * b4.z);
-  });
-
-  it('braconnier forbids the kind just picked', () => {
-    let run = start({ boss: 'braconnier' });
-    hugeQuota(run);
-    boardFrom(run, ['bbbfff', ...ALL_B.slice(1)]);
-    run = chain(run, line(0, 0, 3)).run;
-    boardFrom(run, ['bbbfff', ...ALL_B.slice(1)]);
-    expect(validatePath(run, line(0, 0, 3))).not.toBeNull();
-    expect(validatePath(run, line(0, 3, 3))).toBeNull();
-  });
-
-  it('déforestation razes the leftmost columns, up to 3', () => {
-    let run = start({ boss: 'deforestation' });
-    hugeQuota(run);
-    const razed: number[] = [];
-    for (let i = 0; i < 5; i++) {
-      run = act(run, { a: 'chain', path: bestChain(run, 500)!.path }).run;
-      razed.push(locked(run));
+describe('predators: hunters', () => {
+  const scares = (run: RunState, days: number): GameEvent[] => {
+    let cur = run;
+    const out: GameEvent[] = [];
+    for (let i = 0; i < days; i++) {
+      const r = rest(cur);
+      cur = r.run;
+      out.push(...r.events);
     }
-    expect(run.b!.bossData.razed).toBe(3);
-    expect(razed[0]).toBe(6);
-    expect(razed[4]).toBeGreaterThanOrEqual(18 - 0);
-    for (let r = 0; r < 6; r++) for (let c = 0; c < 3; c++) expect(run.b!.board[cell(r, c)]?.locked).toBe(true);
-    expectConsistent(run);
+    return out.filter((e) => e.t === 'scare');
+  };
+
+  it.each([
+    ['ocelot', 1, 2],
+    ['jaguar', 2, 2],
+    ['anaconda', 1, 3],
+    ['braconnier', 2, 3],
+  ])('%s sends %i hunter(s) who freeze for %i days', (id, count, days) => {
+    cover(id);
+    const run = start({ boss: id });
+    expect(run.b!.hunters).toHaveLength(count);
+    const h = hex(run.b!.rules.radius);
+    // They enter from the rim.
+    for (const hunter of run.b!.hunters) expect(h.dist(h.center, hunter.cell)).toBe(run.b!.rules.radius);
+    const seen = scares(run, 8);
+    expect(seen.length).toBeGreaterThan(0);
+    for (const e of seen) expect(e).toMatchObject({ t: 'scare', days });
   });
 
-  it('sécheresse flattens kind levels, only during the predator', () => {
-    const boss = start({ boss: 'secheresse' });
-    boss.kindLevels.banane = 3;
-    boardFrom(boss, ALL_B);
-    expectScore(boss, line(2, 0, 3), b3.p, b3.z);
-    const plain = start();
+  it('freezes the nearest tamarin and keeps it from eating', () => {
+    const run = withBoss('ocelot', { tamarins: [[0, 0]], hunters: [[2, 0]], hand: ['banane'] });
+    const day1 = place(run, 0, [-3, 3]);
+    expect(day1.events.some((e) => e.t === 'hunt')).toBe(true);
+    const day2 = rest(day1.run);
+    expect(day2.events).toContainEqual(expect.objectContaining({ t: 'scare', tamarin: 0, days: 2 }));
+    expect(day2.run.b!.tamarins[0].scared).toBe(2);
+  });
+});
+
+describe('predators: placement', () => {
+  it('Crocodile forbids the rim', () => {
+    cover('crocodile');
+    const run = withBoss('crocodile', { tamarins: [[0, 0]], hand: ['banane'] });
+    expect(() => place(run, 0, [3, 0])).toThrow(/Prédateur/);
+    expect(() => place(run, 0, [-1, -1])).not.toThrow();
+    expect(() => place(run, 0, [2, 0])).not.toThrow();
+  });
+
+  it('Fourmis rouges forbid the cells next to a rock', () => {
+    cover('fourmis');
+    const run = withBoss('fourmis', { tamarins: [[0, 0]], rocks: [[2, 0]], hand: ['banane'] });
+    expect(() => place(run, 0, [1, 0])).toThrow(/Prédateur/);
+    expect(() => place(run, 0, [2, -1])).toThrow(/Prédateur/);
+    expect(() => place(run, 0, [-1, 0])).not.toThrow();
+  });
+});
+
+describe('predators: sight and ripening', () => {
+  it('Harpie shrinks the sight to 1 cell', () => {
+    cover('harpie');
+    const scn: Scene = { tamarins: [[0, 0]], fruits: [{ at: [2, 0], kind: 'banane' }], hand: ['banane'] };
+    expect(withBoss('harpie', scn).b!.rules.sight).toBe(1);
+    const free = place(scene(scn, { boss: 'ocelot' }), 0, [-3, 3]);
+    expect(free.events.some((e) => e.t === 'move')).toBe(true);
+    const blind = place(withBoss('harpie', scn), 0, [-3, 3]);
+    expect(blind.events.some((e) => e.t === 'move')).toBe(false);
+  });
+
+  it('Paresseux makes everything ripen a day later', () => {
+    cover('paresseux');
+    const run = withBoss('paresseux', { tamarins: [[0, 0]], hand: ['banane', 'kiwi'] });
+    const wait = (i: number) => (place(run, i, [-3, 3]).events.find((e) => e.t === 'place') as { wait: number }).wait;
+    expect(wait(0)).toBe(1);
+    expect(wait(1)).toBe(4);
+  });
+
+  it('La Grande Sécheresse also delays ripening and cuts 20 % of the Zeste', () => {
+    cover('secheresse');
+    const run = withBoss('secheresse', {
+      tamarins: [[0, 0], [2, 0]],
+      fruits: [{ at: [-1, 0], kind: 'fraise' }, { at: [1, 0], kind: 'banane' }],
+      hand: ['banane'],
+    });
+    expect(run.b!.rules.ripen).toBe(1);
+    const day = rest(run);
+    expect(feast(day)).toMatchObject({ p: 20 });
+    expect(feast(day).z).toBeCloseTo(1.6, 5);
+    // And it shows as the predator's own line of the festin.
+    expect(day.events.some((e) => e.t === 'boss')).toBe(true);
+  });
+});
+
+describe('predators: thieves, rot and webs', () => {
+  const far: Scene = {
+    tamarins: [[-3, 0]],
+    fruits: [{ at: [-3, 3], kind: 'banane' }, { at: [3, -3], kind: 'banane' }],
+    hand: ['banane'],
+  };
+
+  it('Perroquet voleur takes the ripe fruit left farthest from the troupe', () => {
+    cover('perroquet');
+    const run = withBoss('perroquet', far);
+    const day = rest(run);
+    const stolen = acts(day.events, 'perroquet', 'steal');
+    expect(stolen).toHaveLength(1);
+    expect(stolen[0].cells).toEqual([cellOf(run, [3, -3])]);
+    expect(day.run.b!.fruits[cellOf(run, [3, -3])]).toBeNull();
+    expect(day.run.b!.fruits[cellOf(run, [-3, 3])]).not.toBeNull();
+    // The fruit goes back to the discard: the verger is intact.
+    expectConsistent(day.run);
+  });
+
+  it('Perroquet voleur has nothing to take when no fruit is ripe', () => {
+    const run = withBoss('perroquet', { tamarins: [[-3, 0]], fruits: [{ at: [3, -3], kind: 'kiwi', wait: 3 }], hand: ['banane'] });
+    expect(acts(rest(run).events, 'perroquet', 'steal')).toHaveLength(0);
+  });
+
+  it('Moustiques spoil a ripe fruit left a whole day, which then attracts nobody', () => {
+    cover('moustique');
+    const run = withBoss('moustique', { tamarins: [[-3, 0]], fruits: [{ at: [3, -3], kind: 'banane' }], hand: ['banane'] });
+    const day1 = rest(run);
+    expect(acts(day1.events, 'moustique', 'rot')).toHaveLength(0);
+    const day2 = rest(day1.run);
+    const rot = acts(day2.events, 'moustique', 'rot');
+    expect(rot).toHaveLength(1);
+    expect(day2.run.b!.fruits[cellOf(run, [3, -3])]!.rotten).toBe(true);
+    // Next to a tamarin, a rotten fruit is left alone.
+    const near = structuredClone(day2.run);
+    near.b!.tamarins[0].cell = cellOf(run, [2, -3]);
+    expect(rest(near).events.some((e) => e.t === 'eat')).toBe(false);
+  });
+
+  it('Moustiques leave a fruit that is eaten the same day', () => {
+    const run = withBoss('moustique', { tamarins: [[0, 0]], fruits: [{ at: [1, 0], kind: 'banane' }], hand: ['banane'] });
+    const day = rest(run);
+    expect(acts(day.events, 'moustique', 'rot')).toHaveLength(0);
+    expect(day.events.some((e) => e.t === 'eat')).toBe(true);
+  });
+
+  it('Araignée holds a green fruit back by a day each night', () => {
+    cover('araignee');
+    const scn: Scene = { tamarins: [[0, 0]], fruits: [{ at: [3, -3], kind: 'kiwi', wait: 3 }], hand: ['banane'] };
+    const plain = rest(withBoss('ocelot', scn));
+    const webbed = rest(withBoss('araignee', scn));
+    expect(plain.run.b!.fruits[cellOf(plain.run, [3, -3])]!.wait).toBe(2);
+    expect(webbed.run.b!.fruits[cellOf(webbed.run, [3, -3])]!.wait).toBe(3);
+    expect(acts(webbed.events, 'araignee', 'web')).toHaveLength(1);
+  });
+});
+
+describe('predators: scoring twists', () => {
+  it('Chauve-souris silences the mods', () => {
+    cover('chauve_souris');
+    const scn: Scene = { tamarins: [[0, 0]], fruits: [{ at: [1, 0], kind: 'banane', mod: 'juteux' }], hand: ['banane'] };
+    expect(feast(place(withBoss('ocelot', scn), 0, [-3, 3])).p).toBe(23);
+    expect(feast(place(withBoss('chauve_souris', scn), 0, [-3, 3])).p).toBe(8);
+  });
+
+  it('Iguane flattens the kind levels', () => {
+    cover('iguane');
+    const scn: Scene = { tamarins: [[0, 0]], fruits: [{ at: [1, 0], kind: 'banane' }], hand: ['banane'] };
+    const plain = withBoss('ocelot', scn);
     plain.kindLevels.banane = 3;
-    boardFrom(plain, ALL_B);
-    expectScore(plain, line(2, 0, 3), b3.p + 3 * 8, b3.z + 2);
+    expect(feast(place(plain, 0, [-3, 3])).p).toBe(8 + 2 * 6);
+    const flat = withBoss('iguane', scn);
+    flat.kindLevels.banane = 3;
+    expect(feast(place(flat, 0, [-3, 3])).p).toBe(8);
   });
 
-  it('every predator can be started without an unavoidable loss on the first move', () => {
-    for (const boss of ['ocelot', 'toucan', 'fourmis', 'caiman', 'harpie', 'anaconda', 'paresseux', 'hurleur', 'chauve_souris', 'pecari', 'mygale', 'grenouille', 'jaguar', 'braconnier', 'deforestation', 'secheresse']) {
-      for (const troupe of ['empereur', 'goeldi', 'pinche']) {
-        for (let n = 0; n < 8; n++) {
-          const run = start({ boss, troupe, seed: `first-${boss}-${n}` });
-          expect(run.phase).toBe('branch');
-          expect(bestChain(run, 500)).not.toBeNull();
-        }
+  it('Grenouille gives nothing for a fruit eaten at the center, but it still counts as an eater', () => {
+    cover('grenouille');
+    const center = place(withBoss('grenouille', { tamarins: [[0, 0]], hand: ['banane'] }), 0, [1, 0]);
+    expect(feast(center)).toMatchObject({ p: 0, eaters: 1 });
+    expect(center.events).toContainEqual(expect.objectContaining({ t: 'fruit', dead: true }));
+    const edge = place(withBoss('grenouille', { tamarins: [[2, 0]], hand: ['banane'] }), 0, [3, 0]);
+    expect(feast(edge).p).toBe(8);
+    // One of two fruits at the center: the other still scores, with the Zeste of 2 eaters.
+    const two = place(withBoss('grenouille', { tamarins: [[0, 0], [2, 1]], fruits: [{ at: [1, 1], kind: 'fraise' }], hand: ['banane'] }), 0, [-1, 0]);
+    expect(two.events.some((e) => e.t === 'total')).toBe(true);
+  });
+
+  it('Hibou mutes one totem a day, in turn', () => {
+    cover('hibou');
+    const day = (n: number) => {
+      const run = withBoss('hibou', { tamarins: [[0, 0]], hand: ['banane'] }, { totems: ['gourmand', 'pressoir'] });
+      run.b!.day = n;
+      return feast(place(run, 0, [1, 0]));
+    };
+    expect(day(0)).toMatchObject({ p: 28, z: 1 });
+    expect(day(1)).toMatchObject({ p: 8, z: 3 });
+    expect(day(2)).toMatchObject({ p: 28, z: 1 });
+  });
+
+  it('Hibou leaves a lone totem alone', () => {
+    const run = withBoss('hibou', { tamarins: [[0, 0]], hand: ['banane'] }, { totems: ['gourmand'] });
+    expect(feast(place(run, 0, [1, 0])).z).toBe(3);
+  });
+});
+
+describe('predators: La Déforestation', () => {
+  it('adds rocks at the start and fells a tree every day, up to 6', () => {
+    cover('deforestation');
+    const run = start({ boss: 'deforestation' });
+    const rocks = (r: RunState) => r.b!.rocks.filter(Boolean).length;
+    expect(rocks(run)).toBe(run.b!.rules.rocks);
+    expect(run.b!.rules.rocks).toBe(6);
+    let cur = run;
+    for (let i = 1; i <= 8; i++) {
+      const day = rest(cur);
+      const fell = acts(day.events, 'deforestation', 'rock');
+      expect(fell).toHaveLength(i <= 6 ? 1 : 0);
+      if (fell.length) {
+        const cell = fell[0].cells[0];
+        expect(cur.b!.rocks[cell]).toBe(false);
+        expect(day.run.b!.rocks[cell]).toBe(true);
       }
+      cur = day.run;
+    }
+    expect(rocks(cur)).toBe(6 + 6);
+  });
+});
+
+describe('predators: the registry', () => {
+  it('has a test above for every predator', () => {
+    expect([...covered].sort()).toEqual([...REG.bosses.keys()].sort());
+  });
+
+  it('always has a predator for each étage, even with everything locked', () => {
+    const locked = new Set([...REG.bosses.values()].filter((b) => b.unlock).map((b) => b.id));
+    for (let etage = 1; etage <= 24; etage++) {
+      const final = etage % 8 === 0;
+      const pool = [...REG.bosses.values()].filter((d) => !!d.final === final && (d.minEtage ?? 1) <= etage && !locked.has(d.id));
+      expect(pool.length, `étage ${etage}`).toBeGreaterThan(0);
     }
   });
 
-  it('winning a predator branch with easy quota works for each rule', () => {
-    const run = start({ boss: 'deforestation' });
-    easyQuota(run);
-    const won = act(run, { a: 'chain', path: bestChain(run, 200)!.path }).run;
-    expect(won.phase).toBe('reward');
+  it('keeps the first étage gentle', () => {
+    const first = [...REG.bosses.values()].filter((d) => !d.final && (d.minEtage ?? 1) <= 1);
+    expect(first.length).toBeGreaterThanOrEqual(3);
+    for (const d of first) expect(d.hunters ?? 0).toBeLessThanOrEqual(1);
+  });
+
+  it('gives each predator a one-line rule and an animal', () => {
+    for (const d of REG.bosses.values()) {
+      expect(d.desc, d.id).not.toContain('\n');
+      expect(d.desc.length, d.id).toBeLessThan(140);
+    }
+  });
+
+  it('plays a branch under every predator without breaking the verger', () => {
+    for (const id of REG.bosses.keys()) {
+      let run = start({ boss: id, seed: `boss-${id}`, totems: ['gourmand', 'pressoir', 'sieste'], etage: id === 'braconnier' ? 8 : 1 });
+      run.b!.quota = 1e12;
+      for (let d = 0; d < 10 && run.phase === 'branch'; d++) {
+        const b = run.b!;
+        const empty = b.fruits.map((f, c) => ({ f, c })).filter(({ f, c }) => !f && !b.rocks[c] && !b.tamarins.some((t) => t.cell === c) && !b.hunters.some((h) => h.cell === c));
+        let next = null;
+        for (const { c } of empty) {
+          try {
+            next = act(run, { a: 'place', hand: d % b.hand.length, cell: c }).run;
+            break;
+          } catch {
+            // The predator forbids this cell: try the next one.
+          }
+        }
+        run = next ?? act(run, { a: 'rest' }).run;
+        expectConsistent(run);
+      }
+      expect(run.phase, id).toBe('lost');
+    }
   });
 });
