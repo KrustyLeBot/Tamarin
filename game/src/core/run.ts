@@ -8,7 +8,7 @@ import { cleanTile, hasAnyChain, validatePath } from './board';
 import { editTile, refill, removeCells, reshuffleBoard } from './ops';
 import { REG, bossDef, itemDef, modDef, totemDef, troupeDef } from './registry';
 import { makeRng, pick, shuffle, stream } from './rng';
-import { scoreChain, type ScoreResult } from './scoring';
+import { scoreChain, scoringTotems, type ScoreResult } from './scoring';
 import { buy, itemSellValue, openShop, pickFromPack, reroll, totemSellValue } from './shop';
 import type {
   ActResult, Action, BossId, BranchState, GameEvent, NewRunOptions, RewardLine, Rules, RunState, Tile, TotemDef, TotemInst,
@@ -76,7 +76,8 @@ function pickBoss(run: RunState): BossId {
 
 export function resolveRules(run: RunState, boss: BossId | null): Rules {
   const rules: Rules = { ...run.base };
-  for (const inst of run.totems) totemDef(inst.id).rules?.(rules, inst, run);
+  // A copy (Miroir d’eau) applies the rules of the totem it imitates.
+  for (const { def, inst } of scoringTotems(run)) def.rules?.(rules, inst, run);
   if (boss) bossDef(boss).rules?.(rules, run);
   rules.moves = Math.max(1, rules.moves);
   rules.tosses = Math.max(0, rules.tosses);

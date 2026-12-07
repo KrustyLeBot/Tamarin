@@ -1,5 +1,6 @@
 // Registers every piece of content with the engine. Imported once, by core/index.ts.
 import { register } from '../core/registry';
+import { ACHIEVEMENTS } from './achievements';
 import { BOSSES } from './bosses';
 import { ITEMS } from './items';
 import { KINDS, MODS } from './kinds';
@@ -15,3 +16,4 @@ register.upgrades(UPGRADES);
 register.packs(PACKS);
 register.troupes(TROUPES);
 register.altitudes(ALTITUDES);
+register.achievements(ACHIEVEMENTS);
