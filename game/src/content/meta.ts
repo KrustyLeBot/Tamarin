@@ -17,7 +17,7 @@ export const PACKS: PackDef[] = [
 
 export const TROUPES: TroupeDef[] = [
   {
-    id: 'empereur', name: 'Tamarins empereurs', species: 'Saguinus imperator', art: 'empereur',
+    id: 'empereur', name: 'Tamarins empereurs', species: 'Saguinus imperator', art: 'troupe_empereur',
     desc: 'La troupe des débuts. Aucun avantage, aucune contrainte.',
     setup: () => {},
   },
