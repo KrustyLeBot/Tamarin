@@ -236,6 +236,8 @@ export interface BossDef {
   minEtage?: number;
   /** Only guards the last étage of a climb. */
   final?: boolean;
+  /** Achievement that unlocks it; absent = available from the start. */
+  unlock?: string;
   quotaMult?: number;
   /** Fruit mods lose their scoring effects (a Caméléon still links). */
   noMods?: boolean;
@@ -265,6 +267,8 @@ export interface ItemDef {
   desc: string;
   art: string;
   family: 'engrais' | 'greffe' | 'ruse';
+  /** Achievement that unlocks it; absent = available from the start. */
+  unlock?: string;
   cost: number;
   target: ItemTarget;
   /** For `tiles`: how many board tiles may be chosen. */
@@ -291,6 +295,8 @@ export interface UpgradeDef {
   cost: number;
   /** Needs this upgrade first. */
   requires?: UpgradeId;
+  /** Achievement that unlocks it; absent = available from the start. */
+  unlock?: string;
   apply(run: RunState): void;
 }
 

@@ -27,6 +27,7 @@ export interface RunSummary {
   killer: BossId | null;
 }
 
+/** Branch is 0-based like `RunState.branch`; étage is the one reached (the last cleared one for a win). */
 export interface DailyEntry {
   won: boolean;
   etage: number;
@@ -50,9 +51,36 @@ export interface Profile {
     chains: number;
     noixEarned: number;
     bossesBeaten: number;
-    /** Highest altitude won with each troupe, -1 when none. */
+    /** Highest altitude won with each troupe; a missing key means none. */
     troupeWins: Record<TroupeId, number>;
+    /** Fruits chained, per kind. */
     kindCounts: Record<string, number>;
+    /** Balancers used. */
+    tosses: number;
+    /** Objets used. */
+    itemsUsed: number;
+    /** Totems bought on the shelf (not picked from a pack). */
+    totemsBought: number;
+    /** Totems sold. */
+    totemsSold: number;
+    /** Noix spent in shops (purchases and rerolls). */
+    noixSpent: number;
+    /** Shop rerolls, free ones included. */
+    rerolls: number;
+    /** Packs bought and opened. */
+    packsOpened: number;
+    /** Branches cleared, predators included. */
+    branchesWon: number;
+    /** Highest étage reached in endless mode, 0 when never. */
+    endlessEtage: number;
+    /** Daily climbs finished. */
+    dailyPlayed: number;
+    /** Daily climbs won. */
+    dailyWon: number;
+    /** Finished expeditions per troupe. */
+    troupeRuns: Record<TroupeId, number>;
+    /** Wins per troupe, indexed by altitude. */
+    altitudeWins: Record<TroupeId, number[]>;
   };
   daily: {
     /** Keyed by local date, YYYY-MM-DD. */
