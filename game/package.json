@@ -9,10 +9,11 @@
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
-    "sim": "tsx sim/quick.ts"
+    "levels": "tsx scripts/gen-levels.ts"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@types/node": "^22.20.7",
     "svelte": "^5.60.2",
     "svelte-check": "^4.7.9",
     "tsx": "^4.23.15",

@@ -1,13 +1,9 @@
-// The daily climb: one seed per local calendar day, one attempt, a streak of consecutive days.
-// All day arithmetic works on YYYY-MM-DD keys through UTC, so DST and the user's zone never shift a day.
-import { REG } from '../core/registry';
-import { hashSeed, makeRng, randInt, stream } from '../core/rng';
-import type { TroupeId } from '../core/types';
-import type { DailyEntry, Profile } from './types';
+// The daily grids: one per puzzle and local date, the first result of each is final, and a day counts
+// for the streak once at least one of them is solved. Day arithmetic goes through UTC on YYYY-MM-DD keys,
+// so DST and the user's zone never shift a day.
+import type { Profile, SolveRecord } from './types';
 
 const KEY = /^\d{4}-\d{2}-\d{2}$/;
-const SEED_PREFIX = 'daily-';
-const MAX_DAILY_ALTITUDE = 3;
 const DAY_MS = 86_400_000;
 
 const pad = (n: number, width: number): string => String(n).padStart(width, '0');
@@ -23,59 +19,43 @@ function keyToUtc(key: string): number {
   return Date.UTC(y, m - 1, d);
 }
 
-function utcToKey(ms: number): string {
-  const d = new Date(ms);
+export const addDays = (key: string, days: number): string => {
+  const d = new Date(keyToUtc(key) + days * DAY_MS);
   return `${pad(d.getUTCFullYear(), 4)}-${pad(d.getUTCMonth() + 1, 2)}-${pad(d.getUTCDate(), 2)}`;
+};
+
+/** Whole days from `from` to `to`. */
+export const daysBetween = (from: string, to: string): number => Math.round((keyToUtc(to) - keyToUtc(from)) / DAY_MS);
+
+/** Day of the week of a date key, 0 = Sunday. */
+export const weekdayOf = (key: string): number => new Date(keyToUtc(key)).getUTCDay();
+
+/** Index of the day's grid in a pool of `length` grids, counted from 2026-01-01. */
+export function dailyIndex(key: string, length: number): number {
+  return (((daysBetween('2026-01-01', key) % length) + length) % length);
 }
 
-export const addDays = (key: string, days: number): string => utcToKey(keyToUtc(key) + days * DAY_MS);
+const played = (history: Profile['daily']['history'], key: string): boolean => Object.keys(history[key] ?? {}).length > 0;
 
-export const dailySeed = (key: string): string => `${SEED_PREFIX}${key}`;
-
-/** The date key a daily seed was made for, null for any other seed. */
-export function dailyKeyOfSeed(seed: string): string | null {
-  if (!seed.startsWith(SEED_PREFIX)) return null;
-  const key = seed.slice(SEED_PREFIX.length);
-  return KEY.test(key) ? key : null;
-}
-
-/** Troupe and altitude of the day: drawn from the seed among every registered troupe (locked ones too). */
-export function dailySetup(key: string): { seed: string; troupe: TroupeId; altitude: number } {
-  const seed = dailySeed(key);
-  const rand = stream(makeRng(seed), 'misc');
-  // Sorted so that reordering the content files does not change the draw.
-  const troupes = [...REG.troupes.keys()].sort();
-  if (troupes.length === 0) throw new Error('No troupe registered');
-  const troupe = troupes[randInt(rand, troupes.length)];
-  const altitude = randInt(rand, Math.min(MAX_DAILY_ALTITUDE, REG.altitudes.length) + 1);
-  return { seed, troupe, altitude };
-}
-
-/** Consecutive played days ending at `key` (0 when `key` itself was not played). */
-export function streakEnding(history: Record<string, DailyEntry>, key: string): number {
+/** Consecutive days with a solved daily grid, ending at `key` (0 when `key` itself has none). */
+export function streakEnding(history: Profile['daily']['history'], key: string): number {
   let n = 0;
-  for (let k = key; history[k]; k = addDays(k, -1)) n++;
+  for (let k = key; played(history, k); k = addDays(k, -1)) n++;
   return n;
 }
 
-export const canPlayDaily = (profile: Profile, today: Date): boolean => !profile.daily.history[localDateKey(today)];
-
-export function dailyStatus(
-  profile: Profile,
-  today: Date,
-): { key: string; played: boolean; entry: DailyEntry | null; streak: number } {
-  const key = localDateKey(today);
-  const entry = profile.daily.history[key] ?? null;
-  // A streak only breaks once a whole day has been missed: yesterday still counts until today is played.
-  const streak = streakEnding(profile.daily.history, entry ? key : addDays(key, -1));
-  return { key, played: entry !== null, entry, streak };
+/** The streak as shown today: it only breaks once a whole day has been missed. */
+export function currentStreak(profile: Profile, today: string): number {
+  return streakEnding(profile.daily.history, played(profile.daily.history, today) ? today : addDays(today, -1));
 }
 
-/** Records a finished daily climb; the first result of a day is final. */
-export function recordDaily(profile: Profile, key: string, entry: DailyEntry): boolean {
+export const dailyResult = (profile: Profile, key: string, puzzle: string): SolveRecord | null => profile.daily.history[key]?.[puzzle] ?? null;
+
+/** Records a solved daily grid; false when that puzzle's grid of the day already has its result. */
+export function recordDaily(profile: Profile, key: string, puzzle: string, rec: SolveRecord): boolean {
   const daily = profile.daily;
-  if (daily.history[key]) return false;
-  daily.history[key] = entry;
+  if (daily.history[key]?.[puzzle]) return false;
+  daily.history[key] = { ...daily.history[key], [puzzle]: rec };
   const latest = Object.keys(daily.history).reduce((a, b) => (a > b ? a : b));
   daily.streak = streakEnding(daily.history, latest);
   daily.bestStreak = Math.max(daily.bestStreak, daily.streak);

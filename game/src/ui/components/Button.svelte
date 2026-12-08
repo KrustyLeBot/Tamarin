@@ -9,7 +9,7 @@
     size?: 's' | 'm' | 'l';
     disabled?: boolean;
     full?: boolean;
-    sound?: 'click' | 'buy' | 'sell' | 'reroll' | 'pack' | 'none';
+    sound?: 'click' | 'none';
     onclick?: (e: MouseEvent) => void;
     children: Snippet;
     label?: string;
