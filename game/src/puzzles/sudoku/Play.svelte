@@ -37,7 +37,7 @@
   const clock = $derived(`${Math.floor(elapsed / 60000)}:${String(Math.floor(elapsed / 1000) % 60).padStart(2, '0')}`);
   const info = $derived(
     hint ? hint.text
-      : locked ? `Chiffre ${locked} verrouillé : touchez les cases pour le poser. Touchez-le de nouveau pour le libérer.`
+      : locked ? `Chiffre ${locked} verrouillé : touche les cases pour le poser. Touche-le de nouveau pour le libérer.`
       : notesMode ? 'Mode notes : les chiffres se posent en petit, comme des candidats.'
       : ''
   );
